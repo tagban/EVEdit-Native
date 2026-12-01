@@ -1,0 +1,24 @@
+//! EV Edit's core: plug-in files opened as documents, their resources read as forms through
+//! templates, edited a field at a time with undo, and saved in the form they came in.
+//!
+//! - [`tmpl`]: templates (`TMPL` resources), ResEdit's and ResForge's kinds, as trees.
+//! - [`form`]: a record read through its template into named fields, and one field written back.
+//! - [`types`]: the type table: which template reads each type, for each game.
+//! - [`doc`]: an open file, its edits and undo history, and saving it.
+//! - [`sprite`]: sprites as frames and sheets, new frames from PNGs, HD frames, art copied in.
+//! - [`describe`]: the type table written out as JSON, for assistants and evedit.net.
+//! - [`session`]: all of that as JSON requests, for the window, the command line and assistants.
+//!
+//! Reading and writing the files themselves is EVN-Native's `evfiles` library.
+
+pub mod describe;
+pub mod doc;
+pub mod form;
+pub mod session;
+pub mod sprite;
+pub mod tmpl;
+pub mod types;
+
+pub use doc::{Document, Format, ResRef};
+pub use session::Session;
+pub use types::Layout;

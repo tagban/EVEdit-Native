@@ -1,0 +1,13 @@
+target/
+/app/src-tauri/target/
+/app/src-tauri/gen/
+# a computer's own settings, such as the [patch] that builds against a local EVN-Native checkout
+/.cargo/config.toml
+.DS_Store
+# plug-ins and game files are never committed: tests read them from where they already are
+*.evn
+*.evo
+*.ev
+*.rez
+*.hqx
+*.bin

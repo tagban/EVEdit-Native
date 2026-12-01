@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EV Edit</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <button id="open" title="Open a plug-in (⌘O)">Open…</button>
+    <button id="save" disabled title="Save over the file, in the same form (⌘S)">Save</button>
+    <button id="saveas" disabled title="Save to another file, in the same form (⇧⌘S)">Save As…</button>
+    <span class="gap"></span>
+    <button id="undo" disabled>Undo</button>
+    <button id="redo" disabled>Redo</button>
+    <span class="gap"></span>
+    <button id="copyin" disabled title="Copy a ship, weapon or sprite in from another plug-in, with the art it uses">Copy In…</button>
+    <div class="file">
+      <span id="dirty" class="dirty" hidden title="Unsaved changes">●</span>
+      <span id="fname">No plug-in open</span>
+      <span id="fmeta" class="dim"></span>
+    </div>
+    <div class="theme" title="Theme: follow the system, or always dark or light">
+      <button data-theme="system">Auto</button>
+      <button data-theme="dark">Dark</button>
+      <button data-theme="light">Light</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="side" hidden>
+      <input id="filter" type="search" placeholder="Find a type, ID or name" spellcheck="false">
+      <div id="tree"></div>
+    </aside>
+
+    <section id="pane">
+      <div id="welcome" class="welcome">
+        <h1>EV Edit</h1>
+        <p>Open a plug-in for Escape Velocity, EV Override or EV Nova: an <b>.evn</b>, <b>.evo</b> or
+          <b>.ev</b> file, a <b>.rez</b>, or a Mac plug-in (its own resource fork, MacBinary, BinHex
+          or AppleDouble).</p>
+        <p class="dim">Each resource opens as a form, its fields named from the type table. Every
+          change can be undone, and nothing is written until you save. A file is saved in the form
+          it came in.</p>
+        <button id="open2">Open a plug-in…</button>
+      </div>
+
+      <div id="res" hidden>
+        <div class="res-head">
+          <span id="rtype" class="rtype"></span>
+          <span id="rid" class="rid"></span>
+          <input id="rname" class="rname" spellcheck="false" title="The resource's name">
+          <span id="rsize" class="dim"></span>
+        </div>
+        <div id="rabout" class="dim about"></div>
+        <div id="notes" class="notes" hidden></div>
+        <div id="sprite" class="sprite" hidden></div>
+        <div id="fields" class="fields"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="picker" class="picker">
+    <div class="phead"><b id="ptitle"></b><button id="pclose">Close</button></div>
+    <input id="pfilter" type="search" placeholder="Find a type, ID or name" spellcheck="false">
+    <div id="plist" class="plist"></div>
+    <label class="dim"><input id="preplace" type="checkbox"> Replace resources this plug-in already has</label>
+  </dialog>
+
+  <footer id="status" class="status"></footer>
+  <script src="main.js"></script>
+</body>
+</html>

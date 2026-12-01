@@ -1,0 +1,233 @@
+//! `evedit`: EV Edit from the command line, with JSON in and out, for scripts and for assistants
+//! without MCP. The same operations as the window ([`evedit_core::session`]).
+//!
+//!   evedit info <file>                          the file: its form, parts and resources by type
+//!   evedit read <file> <type> <id> [--part N]   one resource's fields
+//!   evedit set <file> <type> <id> <field>=<value>... [--part N] (--out <file> | --in-place)
+//!                                               sets fields, then saves to --out, or over the
+//!                                               file only with --in-place
+//!   evedit types [--game G] [--type T]          the type table, as JSON
+//!   evedit sprite export|import|hd ...          a sprite's frames as a PNG sheet, and back
+//!   evedit json                                 a session: one JSON request a line on standard
+//!                                               input, one answer a line on standard output
+//!
+//! A field is named by its label (as `read` shows it, any case) or its key. A value is JSON if it
+//! reads as JSON (`12`, `true`, `"text"`), and text otherwise.
+
+use evedit_core::Session;
+use evedit_core::session::COMMANDS;
+use serde_json::{Value, json};
+use std::io::{BufRead, Write};
+use std::process::ExitCode;
+
+const USAGE: &str = "EV Edit from the command line.
+
+  evedit info <file>                          the file: its form, parts and resources by type
+  evedit read <file> <type> <id> [--part N]   one resource's fields
+  evedit set <file> <type> <id> <field>=<value>... [--part N] (--out <file> | --in-place)
+                                              sets fields, then saves to --out, or over the
+                                              file only with --in-place
+  evedit types [--game nova|override|ev] [--type <type>]
+                                              the type table: every field of every type, with
+                                              offsets, sizes, options and references
+  evedit sprite export <file> <type> <id> <sheet.png>
+                                              a sprite's frames as a PNG sheet
+  evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
+                                              new frames from a sheet laid out the same way
+  evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
+                   (--out <file> | --in-place)
+                                              HD frames, made here or from --sheet (.evn only)
+  evedit json                                 a session: one JSON request a line in, one answer
+                                              a line out ({\"cmd\": \"help\"} lists the commands)
+
+Answers are JSON. A field is named by its label or its key; a value is JSON if it reads as JSON,
+and text otherwise.";
+
+fn answer(v: &Value) -> ExitCode {
+    println!("{}", serde_json::to_string_pretty(v).unwrap());
+    if v["ok"] == json!(true) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn fail(msg: impl Into<String>) -> ExitCode {
+    answer(&json!({ "ok": false, "error": msg.into() }))
+}
+
+/// `--name value` from the arguments, removed from them.
+fn take_opt(args: &mut Vec<String>, name: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == name)?;
+    args.remove(i);
+    (i < args.len()).then(|| args.remove(i))
+}
+
+fn take_flag(args: &mut Vec<String>, name: &str) -> bool {
+    match args.iter().position(|a| a == name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
+    }
+}
+
+fn main() -> ExitCode {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() || matches!(args[0].as_str(), "help" | "-h" | "--help") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let cmd = args.remove(0);
+    let part = take_opt(&mut args, "--part").map(|p| p.parse::<u64>().ok());
+    if part == Some(None) {
+        return fail("--part takes a number");
+    }
+    let part = part.flatten();
+    let mut s = Session::new();
+    let open = |s: &mut Session, path: &str| -> Result<u64, Value> {
+        let a = s.handle(&json!({ "cmd": "open", "path": path }));
+        a["doc"].as_u64().ok_or(a)
+    };
+    let resource = |args: &[String]| -> Result<(String, i64), String> {
+        let id = args.get(2).and_then(|i| i.parse().ok()).ok_or("give a type and an ID, such as: shïp 128")?;
+        Ok((args[1].clone(), id))
+    };
+
+    match cmd.as_str() {
+        "json" => {
+            let stdin = std::io::stdin();
+            let mut out = std::io::stdout().lock();
+            for line in stdin.lock().lines() {
+                let Ok(line) = line else { break };
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let a = match serde_json::from_str::<Value>(&line) {
+                    Ok(req) => s.handle(&req),
+                    Err(e) => json!({ "ok": false, "error": format!("not JSON: {e}") }),
+                };
+                let _ = writeln!(out, "{}", serde_json::to_string(&a).unwrap());
+                let _ = out.flush();
+            }
+            ExitCode::SUCCESS
+        }
+        "types" => {
+            let game = take_opt(&mut args, "--game").unwrap_or_else(|| "nova".into());
+            let kind = take_opt(&mut args, "--type");
+            answer(&s.handle(&json!({ "cmd": "types", "game": game, "type": kind })))
+        }
+        "sprite" => {
+            let out = take_opt(&mut args, "--out");
+            let in_place = take_flag(&mut args, "--in-place");
+            let scale = take_opt(&mut args, "--scale");
+            let method = take_opt(&mut args, "--method");
+            let sheet = take_opt(&mut args, "--sheet");
+            let Some(sub) = (!args.is_empty()).then(|| args.remove(0)) else {
+                return fail("sprite export, import or hd");
+            };
+            let Some(path) = args.first().cloned() else { return fail("give a file") };
+            let (kind, id) = match resource(&args) {
+                Ok(r) => r,
+                Err(e) => return fail(e),
+            };
+            if let Err(a) = open(&mut s, &path) {
+                return answer(&a);
+            }
+            let req = match sub.as_str() {
+                "export" => {
+                    let Some(png) = args.get(3) else { return fail("give the PNG to write") };
+                    return answer(&s.handle(&json!({ "cmd": "sprite", "type": kind, "id": id, "part": part, "out": png })));
+                }
+                "import" => {
+                    let Some(png) = args.get(3) else { return fail("give the PNG sheet to read") };
+                    json!({ "cmd": "set_sprite", "type": kind, "id": id, "part": part, "file": png })
+                }
+                "hd" => {
+                    let Some(scale) = scale.and_then(|n| n.parse::<u64>().ok()) else { return fail("give --scale 2, 3 or 4") };
+                    match sheet {
+                        Some(f) => json!({ "cmd": "set_hd", "type": kind, "id": id, "part": part, "scale": scale, "file": f }),
+                        None => json!({ "cmd": "make_hd", "type": kind, "id": id, "part": part, "scale": scale, "method": method }),
+                    }
+                }
+                _ => return fail(format!("no sprite command {sub:?}: use export, import or hd")),
+            };
+            if out.is_none() && !in_place {
+                return fail("say where to save: --out <file>, or --in-place to save over the file");
+            }
+            let a = s.handle(&req);
+            if a["ok"] != json!(true) {
+                return answer(&a);
+            }
+            let saved = match &out {
+                Some(o) => s.handle(&json!({ "cmd": "save_as", "path": o })),
+                None => s.handle(&json!({ "cmd": "save" })),
+            };
+            if saved["ok"] != json!(true) {
+                return answer(&saved);
+            }
+            let mut a = a;
+            a["saved"] = saved["path"].clone();
+            answer(&a)
+        }
+        "info" => {
+            let Some(path) = args.first() else { return fail("give a file") };
+            match open(&mut s, path) {
+                Ok(_) => answer(&s.handle(&json!({ "cmd": "summary" }))),
+                Err(a) => answer(&a),
+            }
+        }
+        "read" => {
+            let Some(path) = args.first() else { return fail("give a file") };
+            let (kind, id) = match resource(&args) {
+                Ok(r) => r,
+                Err(e) => return fail(e),
+            };
+            if let Err(a) = open(&mut s, path) {
+                return answer(&a);
+            }
+            answer(&s.handle(&json!({ "cmd": "read", "type": kind, "id": id, "part": part })))
+        }
+        "set" => {
+            let out = take_opt(&mut args, "--out");
+            let in_place = take_flag(&mut args, "--in-place");
+            let Some(path) = args.first().cloned() else { return fail("give a file") };
+            let (kind, id) = match resource(&args) {
+                Ok(r) => r,
+                Err(e) => return fail(e),
+            };
+            if out.is_none() && !in_place {
+                return fail("say where to save: --out <file>, or --in-place to save over the file");
+            }
+            let mut fields = serde_json::Map::new();
+            for a in &args[3..] {
+                let Some((k, v)) = a.split_once('=') else {
+                    return fail(format!("{a:?}: give fields as <field>=<value>"));
+                };
+                let v = serde_json::from_str(v).unwrap_or_else(|_| Value::String(v.to_string()));
+                fields.insert(k.to_string(), v);
+            }
+            if fields.is_empty() {
+                return fail("give at least one <field>=<value>");
+            }
+            if let Err(a) = open(&mut s, &path) {
+                return answer(&a);
+            }
+            let a = s.handle(&json!({ "cmd": "set", "type": kind, "id": id, "part": part, "fields": fields }));
+            if a["ok"] != json!(true) {
+                return answer(&a);
+            }
+            let saved = match &out {
+                Some(o) => s.handle(&json!({ "cmd": "save_as", "path": o })),
+                None => s.handle(&json!({ "cmd": "save" })),
+            };
+            if saved["ok"] != json!(true) {
+                return answer(&saved);
+            }
+            let mut a = a;
+            a["saved"] = saved["path"].clone();
+            answer(&a)
+        }
+        _ => {
+            let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
+            fail(format!("no command {cmd:?}: use info, read, set, types, sprite or json (whose requests are {})", known.join(", ")))
+        }
+    }
+}

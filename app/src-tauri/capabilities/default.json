@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "EV Edit's window: its one command, the open and save dialogs, and closing after asking about unsaved changes, and the title bar's theme",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:default", "core:window:allow-destroy", "core:window:allow-set-theme"]
+}

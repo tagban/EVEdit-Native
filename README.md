@@ -1,0 +1,95 @@
+# EV Edit
+
+A plug-in editor for Escape Velocity, EV Override and EV Nova, part of
+[EVN-Native](https://github.com/tagban/EVN-Native). Its home is [evedit.net](https://evedit.net).
+
+- Opens a plug-in in any form it comes in: `.rez`, `.evn`/`.evo`/`.ev`, or a Mac plug-in (its
+  own resource fork, MacBinary, BinHex or AppleDouble). Saves it in the same form.
+- Shows each resource as a form, its fields named from ResForge's EV Nova templates.
+- Every change can be undone. Nothing is written until you save.
+- Sprites play, go out as PNG sheets and come back from them, change colour, and get HD frames
+  for big screens. Ships, weapons and sprites copy in from other plug-ins, credited.
+- Black or white, following the system or set in the bar.
+- Assistants (Claude, Gemini and others) drive it through the same commands as the window.
+
+The plan is in [docs/PLAN.md](docs/PLAN.md).
+
+## Building
+
+You need Rust 1.85 or later. EV Edit reads and writes files with EVN-Native's `evfiles` library,
+a git dependency. Until that library is on GitHub, point Cargo at a local checkout of
+EVN-Native in `.cargo/config.toml` (it's ignored by git):
+
+```toml
+[patch."https://github.com/tagban/EVN-Native"]
+evfiles = { path = "/path/to/EVN-Native/crates/evfiles" }
+```
+
+Then:
+
+```bash
+cargo build --release -p evedit
+```
+
+The window needs the Tauri CLI (`cargo install tauri-cli --version "^2"`):
+
+```bash
+cd app/src-tauri && cargo tauri build --bundles app
+```
+
+## The command line
+
+```text
+evedit info <file>                          the file: its form, parts and resources by type
+evedit read <file> <type> <id> [--part N]   one resource's fields
+evedit set <file> <type> <id> <field>=<value>... (--out <file> | --in-place)
+evedit types [--game nova|override|ev] [--type <type>]
+                                            the type table: every field of every type
+evedit sprite export <file> <type> <id> <sheet.png>
+evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
+evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
+                 (--out <file> | --in-place)
+evedit json                                 a session: a JSON request a line in, an answer a line out
+```
+
+For example:
+
+```bash
+evedit set "My Plug.evn" shïp 128 "Cargo Capacity=40" --out "My Plug 2.evn"
+```
+
+`evedit json` answers the same requests as the window. `{"cmd": "help"}` lists them: open, read,
+set, rename, undo, redo, save, save_as, types, sprite, set_sprite, adjust_sprite, make_hd,
+set_hd, hd, remove_hd, copy_from, close. A resource is named by `type` and `id`.
+
+```json
+{"cmd": "open", "path": "My Plug.evn"}
+{"cmd": "set", "type": "shïp", "id": 128, "field": "Cargo Capacity", "value": 40}
+{"cmd": "make_hd", "type": "rlëD", "id": 200, "scale": 2}
+{"cmd": "save"}
+```
+
+## HD frames
+
+A sprite's HD frames are a PNG sheet in the `.evn`, beside its `.rez` files:
+`hd/rleD-200@2x.png` holds the frames of `rlëD` 200 at twice the size, left to right, then the
+next row. The original game never sees them. EVN-Native's engine will draw them when the game is
+shown at a zoom of 2 or more (docs/PLAN.md, milestone 6).
+
+## Tests
+
+```bash
+cargo test
+```
+
+The tests make their own plug-ins: no game data is in this repository. To check every plug-in
+in a folder of converted files (EVN-Native's `generated/plugins`):
+
+```bash
+EVEDIT_ARCHIVE=/path/to/generated/plugins EVEDIT_ARCHIVE_SAVE=1 \
+  cargo test --release -p evedit-core --test archive -- --nocapture
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for the parts that come from elsewhere.

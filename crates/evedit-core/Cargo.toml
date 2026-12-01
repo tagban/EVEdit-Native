@@ -1,0 +1,23 @@
+[package]
+name = "evedit-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "EV Edit's documents: plug-in files opened, their resources shown as fields from templates, edited with undo, and saved in the same form"
+publish = false
+
+[dependencies]
+evfiles.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# reading PNG sheets of new frames; base64 carries pictures in JSON
+png = "0.18"
+base64 = "0.23"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# a Mac file's resource fork and Finder info, which macOS keeps as extended attributes
+xattr = "1"
+
+[dev-dependencies]
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+xattr = "1"

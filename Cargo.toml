@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/evedit-core", "crates/evedit", "app/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+# EVN-Native's plug-in file library (rez, resource forks, MacBinary, BinHex, AppleDouble, .evn).
+# Until it's on GitHub, .cargo/config.toml patches this to a local EVN-Native checkout (README.md).
+evfiles = { git = "https://github.com/tagban/EVN-Native", branch = "main" }
+evedit-core = { path = "crates/evedit-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

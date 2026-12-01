@@ -1,0 +1,20 @@
+[package]
+name = "evedit-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "EV Edit: the plug-in editor's window"
+publish = false
+
+[[bin]]
+name = "ev-edit"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+evedit-core.workspace = true
+serde_json.workspace = true

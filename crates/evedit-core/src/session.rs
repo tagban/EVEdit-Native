@@ -1,0 +1,257 @@
+//! EV Edit's operations as JSON requests and answers: what the window, the command line
+//! (`evedit json`) and, later, the MCP server all call, so each can do what the others do.
+//!
+//! A request is an object with `"cmd"` and its arguments; the answer is an object with `"ok": true`
+//! and the results, or `"ok": false` and an `"error"`. A resource is named by `"type"` and `"id"`
+//! (and `"part"` when an `.evn` holds it in more than one `.rez`), or by `"part"` and `"index"`.
+
+use crate::doc::{Document, ResRef};
+use crate::sprite;
+use crate::types::Layout;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+pub const COMMANDS: &[(&str, &str)] = &[
+    ("open", "path → doc: opens a plug-in; answers its summary"),
+    ("summary", "doc: the file, its parts and its resources by type"),
+    ("read", "doc, type+id or part+index: a resource's fields"),
+    ("set", "doc, resource, field (label or key), value; or fields: {label: value}: each an undoable step"),
+    ("rename", "doc, resource, name: an undoable step"),
+    ("undo", "doc: undoes the last step"),
+    ("redo", "doc: redoes the step undone last"),
+    ("save", "doc: saves over the file, in the same form"),
+    ("save_as", "doc, path: saves to another file, in the same form, and edits that one"),
+    ("close", "doc, force?: closes it; unsaved changes need force"),
+    ("docs", "the open documents"),
+    ("types", "game? (nova, override, ev), type?: the type table: each type's fields, offsets, sizes, options and references"),
+    ("sprite", "doc, resource (rlëD, rlë8, PICT), columns?, out?: its frames as a PNG sheet (base64 in png, or written to out), and its HD scales"),
+    ("set_sprite", "doc, resource, png (base64) or file, frame_width?, frame_height?, count?: new frames from a sheet; an undoable step"),
+    ("adjust_sprite", "doc, resource, hue? (degrees), saturation?, lightness? (times): colours changed; an undoable step"),
+    ("make_hd", "doc, resource, scale (2-4), method? (smooth or pixel): HD frames made from the sprite's own; an undoable step (.evn only)"),
+    ("set_hd", "doc, resource, scale, png or file: HD frames made elsewhere; an undoable step (.evn only)"),
+    ("hd", "doc, resource, scale, out?: a sprite's HD sheet"),
+    ("remove_hd", "doc, resource, scale: removes HD frames; an undoable step"),
+    ("copy_from", "doc, path, type, id, replace?: a resource from another plug-in, with the art it uses and its HD frames; credited in an .evn; an undoable step"),
+    ("help", "these commands"),
+];
+
+#[derive(Default)]
+pub struct Session {
+    docs: BTreeMap<u64, Document>,
+    next: u64,
+}
+
+fn arg<'a>(req: &'a Value, name: &str) -> Result<&'a Value, String> {
+    req.get(name).filter(|v| !v.is_null()).ok_or_else(|| format!("missing {name:?}"))
+}
+
+fn arg_str<'a>(req: &'a Value, name: &str) -> Result<&'a str, String> {
+    arg(req, name)?.as_str().ok_or_else(|| format!("{name:?} should be text"))
+}
+
+fn layout(name: &str) -> Result<Layout, String> {
+    match name.to_lowercase().replace(['-', '_'], " ").trim() {
+        "nova" | "ev nova" | "evn" => Ok(Layout::Nova),
+        "override" | "ev override" | "evo" => Ok(Layout::Override),
+        "ev" | "classic" | "escape velocity" => Ok(Layout::Classic),
+        _ => Err(format!("no game {name:?}: use nova, override or ev")),
+    }
+}
+
+/// A picture given in a request: `png` as base64, or `file` a path to a PNG.
+fn image(req: &Value) -> Result<evfiles::graphics::Image, String> {
+    let bytes = if let Some(b) = req.get("png").and_then(Value::as_str) {
+        sprite::unbase64(b)?
+    } else {
+        let f = arg_str(req, "file")?;
+        std::fs::read(f).map_err(|e| format!("{f}: {e}"))?
+    };
+    sprite::read_png(&bytes)
+}
+
+fn num(req: &Value, name: &str) -> Option<f64> {
+    req.get(name).and_then(Value::as_f64)
+}
+
+fn size(req: &Value, name: &str) -> Option<usize> {
+    req.get(name).and_then(Value::as_u64).map(|n| n as usize)
+}
+
+impl Session {
+    pub fn new() -> Session {
+        Session::default()
+    }
+
+    /// Answers one request.
+    pub fn handle(&mut self, req: &Value) -> Value {
+        match self.run(req) {
+            Ok(mut v) => {
+                if let Some(o) = v.as_object_mut() {
+                    o.insert("ok".into(), json!(true));
+                }
+                v
+            }
+            Err(e) => json!({ "ok": false, "error": e }),
+        }
+    }
+
+    pub fn doc(&self, id: u64) -> Option<&Document> {
+        self.docs.get(&id)
+    }
+
+    fn doc_id(&self, req: &Value) -> Result<u64, String> {
+        match req.get("doc").and_then(Value::as_u64) {
+            Some(d) if self.docs.contains_key(&d) => Ok(d),
+            Some(d) => Err(format!("no open document {d}")),
+            // with one document open, it needn't be named
+            None if self.docs.len() == 1 => Ok(*self.docs.keys().next().unwrap()),
+            None => Err("missing \"doc\"".into()),
+        }
+    }
+
+    fn at(doc: &Document, req: &Value) -> Result<ResRef, String> {
+        let part = req.get("part").and_then(Value::as_u64).map(|p| p as usize);
+        if let Some(index) = req.get("index").and_then(Value::as_u64) {
+            return Ok(ResRef { part: part.unwrap_or(0), index: index as usize });
+        }
+        let kind = arg_str(req, "type")?;
+        let id = arg(req, "id")?
+            .as_i64()
+            .filter(|i| (-32768..=32767).contains(i))
+            .ok_or("\"id\" should be a resource ID (-32768 to 32767)")?;
+        doc.find(kind, id as i16, part)
+    }
+
+    fn state(doc: &Document) -> Value {
+        json!({ "dirty": doc.dirty(), "undo": doc.can_undo(), "redo": doc.can_redo() })
+    }
+
+    fn run(&mut self, req: &Value) -> Result<Value, String> {
+        let cmd = arg_str(req, "cmd")?;
+        match cmd {
+            "help" => Ok(json!({ "commands": COMMANDS.iter().map(|(c, h)| json!({ "cmd": c, "about": h })).collect::<Vec<_>>() })),
+            "open" => {
+                let path = PathBuf::from(arg_str(req, "path")?);
+                let doc = Document::open(&path)?;
+                self.next += 1;
+                let id = self.next;
+                let summary = doc.summary();
+                self.docs.insert(id, doc);
+                Ok(json!({ "doc": id, "summary": summary }))
+            }
+            "types" => {
+                let l = layout(req.get("game").and_then(Value::as_str).unwrap_or("nova"))?;
+                match req.get("type").and_then(Value::as_str) {
+                    Some(t) => Ok(json!({ "game": l.name(), "conventions": crate::describe::conventions(), "type": crate::describe::describe_type(l, t).ok_or_else(|| format!("no table for {t} in {}", l.name()))? })),
+                    None => Ok(crate::describe::describe(l)),
+                }
+            }
+            "docs" => Ok(json!({
+                "docs": self.docs.iter().map(|(id, d)| json!({ "doc": id, "path": d.path.display().to_string(), "dirty": d.dirty() })).collect::<Vec<_>>()
+            })),
+            _ => {
+                let id = self.doc_id(req)?;
+                let doc = self.docs.get_mut(&id).unwrap();
+                match cmd {
+                    "summary" => Ok(json!({ "doc": id, "summary": doc.summary() })),
+                    "read" => {
+                        let at = Self::at(doc, req)?;
+                        Ok(json!({ "doc": id, "resource": doc.view(at)? }))
+                    }
+                    "set" => {
+                        let at = Self::at(doc, req)?;
+                        if let Some(fields) = req.get("fields").and_then(Value::as_object) {
+                            for (k, v) in fields {
+                                doc.set_field(at, k, v)?;
+                            }
+                        } else {
+                            doc.set_field(at, arg_str(req, "field")?, arg(req, "value")?)?;
+                        }
+                        Ok(json!({ "doc": id, "resource": doc.view(at)?, "state": Self::state(doc) }))
+                    }
+                    "rename" => {
+                        let at = Self::at(doc, req)?;
+                        doc.rename(at, arg_str(req, "name")?)?;
+                        Ok(json!({ "doc": id, "resource": doc.view(at)?, "state": Self::state(doc) }))
+                    }
+                    "undo" | "redo" => {
+                        let changed = if cmd == "undo" { doc.undo() } else { doc.redo() };
+                        Ok(json!({ "doc": id, "changed": changed, "state": Self::state(doc) }))
+                    }
+                    "save" => {
+                        doc.save()?;
+                        Ok(json!({ "doc": id, "path": doc.path.display().to_string(), "state": Self::state(doc) }))
+                    }
+                    "save_as" => {
+                        doc.save_as(&PathBuf::from(arg_str(req, "path")?))?;
+                        Ok(json!({ "doc": id, "path": doc.path.display().to_string(), "state": Self::state(doc) }))
+                    }
+                    "sprite" => {
+                        let at = Self::at(doc, req)?;
+                        let mut v = doc.sprite(at, size(req, "columns"))?;
+                        if let Some(out) = req.get("out").and_then(Value::as_str) {
+                            std::fs::write(out, sprite::unbase64(&v.png)?).map_err(|e| format!("{out}: {e}"))?;
+                            v.png = String::new();
+                            return Ok(json!({ "doc": id, "sprite": v, "written": out }));
+                        }
+                        Ok(json!({ "doc": id, "sprite": v }))
+                    }
+                    "set_sprite" => {
+                        let at = Self::at(doc, req)?;
+                        let img = image(req)?;
+                        let frame = match (size(req, "frame_width"), size(req, "frame_height")) {
+                            (Some(w), Some(h)) => Some((w, h)),
+                            (None, None) => None,
+                            _ => return Err("give both frame_width and frame_height, or neither".into()),
+                        };
+                        doc.set_sprite(at, &img, frame, size(req, "count"))?;
+                        let mut v = doc.sprite(at, None)?;
+                        v.png = String::new();
+                        Ok(json!({ "doc": id, "sprite": v, "state": Self::state(doc) }))
+                    }
+                    "adjust_sprite" => {
+                        let at = Self::at(doc, req)?;
+                        doc.adjust_sprite(at, num(req, "hue").unwrap_or(0.0), num(req, "saturation").unwrap_or(1.0), num(req, "lightness").unwrap_or(1.0))?;
+                        Ok(json!({ "doc": id, "state": Self::state(doc) }))
+                    }
+                    "make_hd" | "set_hd" | "remove_hd" => {
+                        let at = Self::at(doc, req)?;
+                        let scale = size(req, "scale").ok_or("give a scale: 2, 3 or 4")?;
+                        match cmd {
+                            "make_hd" => doc.make_hd(at, scale, sprite::Method::parse(req.get("method").and_then(Value::as_str).unwrap_or("smooth"))?)?,
+                            "set_hd" => doc.set_hd(at, scale, &image(req)?)?,
+                            _ => doc.remove_hd(at, scale)?,
+                        }
+                        Ok(json!({ "doc": id, "state": Self::state(doc) }))
+                    }
+                    "hd" => {
+                        let at = Self::at(doc, req)?;
+                        let scale = size(req, "scale").ok_or("give a scale: 2, 3 or 4")?;
+                        let png = doc.hd_sheet(at, scale)?.ok_or(format!("no HD frames at ×{scale}"))?;
+                        if let Some(out) = req.get("out").and_then(Value::as_str) {
+                            std::fs::write(out, &png).map_err(|e| format!("{out}: {e}"))?;
+                            return Ok(json!({ "doc": id, "written": out }));
+                        }
+                        Ok(json!({ "doc": id, "png": sprite::base64(&png) }))
+                    }
+                    "copy_from" => {
+                        let from = PathBuf::from(arg_str(req, "path")?);
+                        let kind = arg_str(req, "type")?;
+                        let rid = arg(req, "id")?.as_i64().filter(|i| (-32768..=32767).contains(i)).ok_or("\"id\" should be a resource ID")?;
+                        let copied = doc.copy_from(&from, kind, rid as i16, req.get("replace").and_then(Value::as_bool).unwrap_or(false))?;
+                        Ok(json!({ "doc": id, "copied": copied, "state": Self::state(doc) }))
+                    }
+                    "close" => {
+                        if doc.dirty() && !req.get("force").and_then(Value::as_bool).unwrap_or(false) {
+                            return Err("it has unsaved changes: save it, or close with \"force\": true".into());
+                        }
+                        self.docs.remove(&id);
+                        Ok(json!({ "doc": id }))
+                    }
+                    _ => Err(format!("no command {cmd:?}; \"help\" lists them")),
+                }
+            }
+        }
+    }
+}
