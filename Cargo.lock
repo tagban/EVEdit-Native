@@ -770,6 +770,7 @@ name = "evedit"
 version = "0.1.0"
 dependencies = [
  "evedit-core",
+ "evfiles",
  "serde_json",
 ]
 

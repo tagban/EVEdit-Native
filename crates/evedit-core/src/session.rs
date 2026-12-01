@@ -96,6 +96,11 @@ impl Session {
         }
     }
 
+    /// The open documents' numbers.
+    pub fn doc_ids(&self) -> Vec<u64> {
+        self.docs.keys().copied().collect()
+    }
+
     pub fn doc(&self, id: u64) -> Option<&Document> {
         self.docs.get(&id)
     }

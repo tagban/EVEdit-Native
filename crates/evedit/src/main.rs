@@ -8,11 +8,14 @@
 //!                                               file only with --in-place
 //!   evedit types [--game G] [--type T]          the type table, as JSON
 //!   evedit sprite export|import|hd ...          a sprite's frames as a PNG sheet, and back
+//!   evedit mcp                                  an MCP server, for assistants
 //!   evedit json                                 a session: one JSON request a line on standard
 //!                                               input, one answer a line on standard output
 //!
 //! A field is named by its label (as `read` shows it, any case) or its key. A value is JSON if it
 //! reads as JSON (`12`, `true`, `"text"`), and text otherwise.
+
+mod mcp;
 
 use evedit_core::Session;
 use evedit_core::session::COMMANDS;
@@ -39,6 +42,8 @@ const USAGE: &str = "EV Edit from the command line.
                                               HD frames, made here or from --sheet (.evn only)
   evedit json                                 a session: one JSON request a line in, one answer
                                               a line out ({\"cmd\": \"help\"} lists the commands)
+  evedit mcp                                  an MCP server on standard input and output, for
+                                              assistants such as Claude and Gemini
 
 Answers are JSON. A field is named by its label or its key; a value is JSON if it reads as JSON,
 and text otherwise.";
@@ -92,6 +97,10 @@ fn main() -> ExitCode {
     };
 
     match cmd.as_str() {
+        "mcp" => {
+            mcp::serve();
+            ExitCode::SUCCESS
+        }
         "json" => {
             let stdin = std::io::stdin();
             let mut out = std::io::stdout().lock();
@@ -227,7 +236,7 @@ fn main() -> ExitCode {
         }
         _ => {
             let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
-            fail(format!("no command {cmd:?}: use info, read, set, types, sprite or json (whose requests are {})", known.join(", ")))
+            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, json or mcp (whose requests are {})", known.join(", ")))
         }
     }
 }

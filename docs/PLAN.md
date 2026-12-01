@@ -67,10 +67,15 @@ Assistants such as Claude and Gemini can drive it too, through the same commands
 
 So people can get creative with Claude, Gemini and others.
 
-- **`evedit mcp`**: an MCP server over the same JSON commands. Tools: open, read, set, rename,
-  undo, redo, sprite, set_sprite, adjust_sprite, make_hd, set_hd, copy_from, save (only when the
-  user says so). Resources: each game's type table, the open plug-in's summary, sprite sheets as
-  images an assistant can see.
+- **`evedit mcp`** (done): an MCP server over the same JSON commands, on standard input and
+  output. Tools: open, summary, read, set, rename, undo, redo, types, sprite (a picture the
+  assistant sees), set_sprite, adjust_sprite, make_hd, set_hd, hd, remove_hd, copy_from, close,
+  and save and save_as, marked for use only when the person asks. Resources: each game's type
+  table, the conventions, and each open plug-in's summary. No new libraries: the protocol is
+  written out in `crates/evedit/src/mcp.rs`.
+- **Next: the window as the server.** Today `evedit mcp` edits its own copy of a file. The window
+  will serve the same tools on a local socket, so an assistant's changes show in the window as
+  they happen, and the person sees, undoes and saves them there.
 - **An assistant panel in the window.** The person picks Claude, Gemini, or another model, and
   uses their own key. The key stays in the system's keychain and goes only to that model's
   company, never to evedit.net. The panel shows each change the assistant makes as a step; Undo

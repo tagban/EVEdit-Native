@@ -50,6 +50,7 @@ evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
 evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
                  (--out <file> | --in-place)
 evedit json                                 a session: a JSON request a line in, an answer a line out
+evedit mcp                                  an MCP server for assistants (see below)
 ```
 
 For example:
@@ -67,6 +68,26 @@ set_hd, hd, remove_hd, copy_from, close. A resource is named by `type` and `id`.
 {"cmd": "set", "type": "shïp", "id": 128, "field": "Cargo Capacity", "value": 40}
 {"cmd": "make_hd", "type": "rlëD", "id": 200, "scale": 2}
 {"cmd": "save"}
+```
+
+## Assistants (MCP)
+
+`evedit mcp` is an MCP server on standard input and output. Its tools are the same commands:
+open, read, set, rename, undo, redo, types, sprite (a picture the assistant can see), set_sprite,
+adjust_sprite, make_hd, set_hd, copy_from, and save and save_as, which an assistant should use
+only when you ask. There's no tool to publish. Its resources are each game's type table
+(`evedit://types/nova`) and the open plug-ins' summaries.
+
+Claude Code:
+
+```bash
+claude mcp add evedit -- /path/to/evedit mcp
+```
+
+Claude Desktop, Gemini CLI and other clients take the same command in their settings:
+
+```json
+{ "mcpServers": { "evedit": { "command": "/path/to/evedit", "args": ["mcp"] } } }
 ```
 
 ## HD frames
