@@ -897,6 +897,9 @@ $("copyin").onclick = copyIn;
 // EV Override's sprite and mask PICTs and spïn.
 
 const NOVA_SQUASH = 0.75;
+// EV and EV Override draw their ships from straight above, in their TCs for Nova too; Nova tilts.
+const ABOVE = ["EV Override", "Escape Velocity"];
+const seenFromAbove = () => !isNova() || ABOVE.includes((summary.plugin && summary.plugin.game) || (base && base.game));
 const spun = { file: null, into: "ship", id: 128, sprite: 9000, mask: 9001, frames: 36, size: null, squash: NOVA_SQUASH, sheet: null, info: null };
 let spinAnim = null;
 let spinTimer = null;
@@ -927,7 +930,7 @@ function openSpinner(file) {
     sprite: freeSprite(),
     frames: 36,
     size: null,
-    squash: isNova() ? NOVA_SQUASH : 1,
+    squash: seenFromAbove() ? 1 : NOVA_SQUASH,
   });
   spun.mask = spun.sprite + 1;
   $("stitle").textContent = `Spin Art into ${summary.name}`;

@@ -32,7 +32,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("set_hd", "doc, resource, scale, png or file: HD frames made elsewhere; an undoable step (.evn only)"),
     ("hd", "doc, resource, scale, out?: a sprite's HD sheet"),
     ("remove_hd", "doc, resource, scale: removes HD frames; an undoable step"),
-    ("spin", "png (base64) or file, ship or spin (the ID), sprite (its frames' ID), mask?, frames? (36), size? (what the art needs, up to 128), squash? (Nova 0.75, else 1), preview? (with game?: nova, override or ev): top-down art turned into a ship's frames, packed the way this plug-in's game reads them; preview only shows them; an undoable step"),
+    ("spin", "png (base64) or file, ship or spin (the ID), sprite (its frames' ID), mask?, frames? (36), size? (what the art needs, up to 128), squash? (0.75 for Nova, 1 for EV and EV Override and their TCs for Nova), preview? (with game?: nova, override or ev): top-down art turned into a ship's frames, packed the way this plug-in's game reads them; preview only shows them; an undoable step"),
     ("copy_from", "doc, path, type, id, replace?: a resource from another plug-in, with the art it uses and its HD frames; credited in an .evn; an undoable step"),
     ("base", "path? (a Nova Files folder, or a TC's folder or zip), clear?: the game plug-ins build on, for new plug-ins and free IDs; without path, the one in use"),
     ("new", "path, name, author?, game?, tc?, extension?: makes a new plug-in (an .evn for the base's game, with one empty .rez) and opens it; with tc, a total conversion of its own instead (a zip with Nova Files and tc.json), starting from the base's data when there is one"),

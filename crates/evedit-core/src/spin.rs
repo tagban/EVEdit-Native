@@ -421,6 +421,12 @@ impl Document {
         Ok(())
     }
 
+    /// Whether this plug-in's game draws its ships from straight above: EV and EV Override do, in
+    /// their own files and in their TCs for Nova (which are in Nova's layout); Nova's camera tilts.
+    pub fn seen_from_above(&self) -> bool {
+        self.layout != Layout::Nova || self.plugin.as_ref().is_some_and(|p| p.game == "EV Override" || p.game == "Escape Velocity")
+    }
+
     /// Spins `art` into frames and packs them into this plug-in for `target`, in its game's way.
     /// `sprite` is the ID for the frames (and, in EV and EV Override, `sprite + 1` for the mask
     /// unless `mask` says). `how` is the game's own unless it says (see [`Turn`]); Nova also
@@ -429,7 +435,7 @@ impl Document {
         let nova = self.layout == Layout::Nova;
         let count = how.frames.unwrap_or(36);
         let size = how.size.unwrap_or_else(|| fit(art));
-        let squash = how.squash.unwrap_or(if nova { NOVA_SQUASH } else { 1.0 });
+        let squash = how.squash.unwrap_or(if self.seen_from_above() { 1.0 } else { NOVA_SQUASH });
         if !nova {
             if count != 36 {
                 return Err(format!("{} ships take 36 frames, a 6 × 6 grid", self.layout.name()));

@@ -111,6 +111,32 @@ fn nova_ship() {
 }
 
 #[test]
+fn override_tc_for_nova_is_seen_from_above() {
+    // A plug-in for EV Override for Nova is in Nova's layout (an rlëD and its shän), but its game
+    // draws ships from straight above, so the frames aren't squashed.
+    let mut rf = ResourceFile::default();
+    rf.resources.push(Resource::new(t("shïp"), 128, "Wedge", vec![0u8; 1860]));
+    let p = dir().join("override-tc.evn");
+    let plugin = evn::PluginJson {
+        format: evn::FORMAT,
+        name: "Spun for EVO".into(),
+        game: "EV Override".into(),
+        category: "Plugins".into(),
+        files: vec!["Data.rez".into()],
+        ..Default::default()
+    };
+    let entries = vec![evn::Entry { path: "Data.rez".into(), data: rez::write(&rf) }];
+    std::fs::write(&p, evn::write(&plugin, &entries).unwrap()).unwrap();
+
+    let mut doc = Document::open(&p).unwrap();
+    assert_eq!(doc.layout, Layout::Nova);
+    assert!(doc.seen_from_above());
+    let spun = doc.spin_into(&art(), Target::Ship(128), 1000, None, Turn { size: Some(48), ..Default::default() }).unwrap();
+    assert_eq!((spun.frames, spun.size, spun.squash), (36, 48, 1.0));
+    assert_eq!(spun.resources, ["rlëD 1000", "shän 128"]);
+}
+
+#[test]
 fn nova_new_ship_spin_and_64_frames() {
     let mut rf = ResourceFile::default();
     rf.resources.push(Resource::new(t("shïp"), 130, "New", vec![0u8; 1860]));
