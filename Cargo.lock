@@ -821,6 +821,7 @@ dependencies = [
 [[package]]
 name = "evfiles"
 version = "0.1.0"
+source = "git+https://github.com/tagban/EVN-Native?rev=b982dfddf89069b498e141168c30f1ef202c6f05#b982dfddf89069b498e141168c30f1ef202c6f05"
 dependencies = [
  "flate2",
  "serde",

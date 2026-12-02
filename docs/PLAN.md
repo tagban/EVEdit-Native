@@ -108,6 +108,11 @@ Done:
   follows the same rule.
 - Checked on Nova's own ships: the spun frames' areas match the game's (4,142 pixels against
   4,117 for a 128-pixel ship), and facing up, squashing by 0.75 matches Nova's frames best.
+- **The TCs for Nova.** A plug-in for EV Override for Nova or EV Classic for Nova is in Nova's
+  layout (an `rlëD` and its `shän`), but its game's ships are seen from straight above, so its
+  frames aren't squashed (its `plugin.json` names the game; the window also goes by the base).
+- Checked in the game (EVN-Native, 2026-12-01): a ship spun into a new pilot's starting ship
+  (128) flies and turns in EV Nova, EV Override for Nova and EV Classic for Nova.
 
 Next:
 
@@ -235,7 +240,37 @@ So any assistant can look up the formats in one place.
 
 - Builds for Windows and Linux. The window has nothing macOS-only but the Mac resource fork,
   which other systems open as MacBinary, BinHex or AppleDouble.
+- **Written:** `.github/workflows/desktop.yml` tests and builds on GitHub's Windows and Linux
+  machines (an NSIS installer, an AppImage and a .deb) and puts them on a release, named
+  `EVEdit-<version>-windows-setup.exe`, `-linux.AppImage` and `-linux.deb`. The library, the
+  command line and the tests compile for both from the Mac; the workflow hasn't run on GitHub
+  yet. The Mac zip is `tools/package-mac.sh` (universal, Developer ID); README.md's Releasing
+  has the steps, notarizing among them.
 - The core is Rust, so it can also run in the browser at evedit.net through WebAssembly.
+
+### 12. Pictures in place (done)
+
+The owner: "allow visual custom changes IE importing a picture for a planetary background" and
+"make it easier to customize the start screen, text scrolling, etc."
+
+- A PNG or JPEG goes in as the game's own `PICT` (32-bit, as Nova's), made the size of the one
+  it replaces: Fill crops evenly, Fit puts it on black, Stretch stretches.
+- **Landscapes.** A planet shows its Custom Landscape, else `PICT` 10000 + its Type, which
+  planets drawn alike share (all 147 of Nova's landable, inhabited planets on -1 follow this).
+  Importing gives the planet its own, at a free ID clear of the shared ones, so the others keep
+  theirs. Nova's are 612 × 285; EV's and EV Override's 333 × 271. In the window, above a
+  `spöb`'s fields.
+- **The start screen.** The title while the game loads (`PICT` 131, 832 × 624 in all three), the
+  main menu (8000: Nova 1024 × 768, EV and EVO 832 × 760; Nova's buttons and animated logo stay
+  on top of it), the opening logo (8100), the About screen's text (`dësc` 32767) and the
+  acknowledgements (32766), and each starting character's intro: pictures one to four (`chär`
+  Picts and Delays) and its text (`Intro Text`), which EVN-Native shows in a box after the
+  pictures. In the window, the bar's Start screen, with previews of the About text scrolling and
+  the intro playing.
+- Checked in the game (EVN-Native, 2026-12-01): in EV Nova the title, the main menu, intro
+  picture 1, the intro text and Port Kane's landscape; in EV Override for Nova the title, the
+  main menu and Earth's landscape; in EV Classic for Nova the title, the main menu and Levo's. Not yet seen in the game: the About
+  screen's text.
 
 ## Known issues
 

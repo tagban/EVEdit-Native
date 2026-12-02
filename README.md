@@ -237,6 +237,34 @@ EVEDIT_ARCHIVE=/path/to/generated/plugins EVEDIT_ARCHIVE_SAVE=1 \
   cargo test --release -p evedit-core --test archive -- --nocapture
 ```
 
+## Releasing
+
+Windows and Linux are built on GitHub (`.github/workflows/desktop.yml`, "Desktop builds"); the Mac
+zip is built and signed on a Mac. The version is `app/src-tauri/tauri.conf.json`'s (and the
+workspace's `Cargo.toml`). Each release's notes are in `docs/releases/`.
+
+1. On the Mac: `tools/package-mac.sh` makes `target/dist/EVEdit-<version>-mac.zip`, one app for
+   Apple silicon and Intel, signed with the keychain's Developer ID.
+2. Notarize it, so macOS opens it without a warning (an upload to Apple), with a notarytool
+   profile made once by `xcrun notarytool store-credentials`. Then staple the ticket to the app
+   and zip it again:
+
+   ```bash
+   xcrun notarytool submit target/dist/EVEdit-0.1.0-mac.zip --keychain-profile <profile> --wait
+   xcrun stapler staple "target/universal-apple-darwin/release/bundle/macos/EV Edit.app"
+   ditto -c -k --keepParent "target/universal-apple-darwin/release/bundle/macos/EV Edit.app" target/dist/EVEdit-0.1.0-mac.zip
+   ```
+
+3. Push `main`, then make the release as a draft with the Mac zip:
+   `gh release create v0.1.0 --draft --title "EV Edit 0.1.0" --notes-file docs/releases/v0.1.0.md target/dist/EVEdit-0.1.0-mac.zip`
+4. Run "Desktop builds" by hand with the release `v0.1.0`
+   (`gh workflow run desktop.yml -f release=v0.1.0`): it tests and builds on Windows and Linux,
+   and puts `EVEdit-0.1.0-windows-setup.exe`, `-linux.AppImage` and `-linux.deb` on the draft.
+5. Look it over and publish it (`gh release edit v0.1.0 --draft=false`), which makes the tag.
+   evedit.net links to the files at `releases/download/v0.1.0/`.
+
+Pushing a `v*` tag runs the same builds and puts them on that tag's release.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for the parts that come from elsewhere.
