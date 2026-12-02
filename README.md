@@ -37,8 +37,13 @@ cargo build --release -p evedit
 The window needs the Tauri CLI (`cargo install tauri-cli --version "^2"`):
 
 ```bash
-cd app/src-tauri && cargo tauri build --bundles app
+tools/build-app.sh
 ```
+
+On a Mac the script signs the app with the keychain's Developer ID Application identity (or
+`APPLE_SIGNING_IDENTITY`), so macOS remembers what you allowed EV Edit to open from one build to
+the next; an app signed ad hoc is new to macOS each build, and it asks again. `--debug` builds a
+debug app. Without the script: `cd app/src-tauri && cargo tauri build --bundles app`.
 
 ## The command line
 
