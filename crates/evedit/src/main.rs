@@ -41,6 +41,10 @@ const USAGE: &str = "EV Edit from the command line.
   evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
                    (--out <file> | --in-place)
                                               HD frames, made here or from --sheet (.evn only)
+  evedit to-evn <file> <out.evn> [--name <name>] [--author <who>] [--base <Nova Files>]
+                                              saved as an EVN-Native plug-in, so it can keep HD
+                                              frames and credits; EV and EV Override plug-ins are
+                                              ported against their TC's Nova Files (--base)
   evedit spin <art.png> --preview <sheet.png> [--game nova|override|ev] [--frames 36]
               [--size N] [--squash 0.75]
   evedit spin <art.png> <file> (--ship <id> | --spin <id>) --sprite <id> [--mask <id>]
@@ -248,6 +252,18 @@ fn main() -> ExitCode {
             }
             answer(&a)
         }
+        "to-evn" => {
+            let name = take_opt(&mut args, "--name");
+            let author = take_opt(&mut args, "--author");
+            let base = take_opt(&mut args, "--base");
+            let (Some(path), Some(out)) = (args.first().cloned(), args.get(1).cloned()) else {
+                return fail("give the plug-in and the .evn to write: evedit to-evn <file> <out.evn>");
+            };
+            if let Err(a) = open(&mut s, &path) {
+                return answer(&a);
+            }
+            answer(&s.handle(&json!({ "cmd": "save_as", "evn": true, "path": out, "name": name, "author": author, "base": base })))
+        }
         "info" => {
             let Some(path) = args.first() else { return fail("give a file") };
             match open(&mut s, path) {
@@ -311,7 +327,7 @@ fn main() -> ExitCode {
         }
         _ => {
             let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
-            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, json or mcp (whose requests are {})", known.join(", ")))
+            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, to-evn, json or mcp (whose requests are {})", known.join(", ")))
         }
     }
 }

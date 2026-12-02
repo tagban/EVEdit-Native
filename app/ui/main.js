@@ -126,12 +126,45 @@ async function saveAs() {
   if (doc === null) return;
   document.activeElement && document.activeElement.blur();
   await pending;
-  const path = await dialog.save({ defaultPath: summary.path, title: "Save the plug-in as" });
+  const path = await dialog.save({ defaultPath: summary.path, title: "Save the plug-in as (name it .evn, .evo or .ev for an EVN-Native plug-in)" });
   if (!path) return;
+  await saveTo(path);
+}
+
+// Saves to `path`: in the same form, or, when it's named .evn, .evo or .ev and this isn't one
+// already, as an EVN-Native plug-in (crates/evedit-core/src/convert.rs). An EV or EV Override
+// plug-in is ported onto Nova for that, against its TC's own records: EV Edit asks where they are.
+async function saveTo(path) {
+  const native = /\.(evn|evo|ev)$/i.test(path) && summary.format !== "EVN-Native plug-in";
   try {
-    await req({ cmd: "save_as", doc, path });
+    if (!native) {
+      await req({ cmd: "save_as", doc, path });
+      await refreshSummary();
+      return status(`Saved as ${summary.name}`, "ok");
+    }
+    const r = { cmd: "save_as", doc, path, evn: true };
+    if (summary.layout !== "EV Nova") {
+      const tc = summary.layout === "EV Override" ? "EV Override for Nova" : "EV Classic for Nova";
+      const ok = await dialog.ask(
+        `${summary.name} is an ${summary.layout} plug-in. To save it as an EVN-Native plug-in, EV Edit ports it onto Nova, the way it plays with ${tc}, using that TC's own records. Next, pick ${tc}'s Nova Files folder. The original file stays as it is.`,
+        { title: "Port it onto Nova", kind: "info", okLabel: "Pick the folder…", cancelLabel: "Cancel" },
+      );
+      if (!ok) return;
+      const base = await dialog.open({ directory: true, multiple: false, title: `${tc}'s Nova Files folder` });
+      if (!base) return;
+      r.base = base;
+    }
+    const a = await req(r);
+    current = null;
+    resource = null;
     await refreshSummary();
-    status(`Saved as ${summary.name}`, "ok");
+    showFile();
+    showTree();
+    const first = summary.types.find((g) => g.template) || summary.types[0];
+    if (first) await select(first.resources[0].part, first.resources[0].index);
+    const c = a.converted;
+    status(`Saved as ${summary.name}, an EVN-Native plug-in for ${c.game}` + (c.ported ? `: ported onto Nova (${c.notes.length} note${c.notes.length === 1 ? "" : "s"}), so Undo starts again` : ". It can keep HD frames and credits now."), "ok");
+    if (c.ported && c.notes.length) await dialog.message(c.notes.join("\n\n"), { title: "Ported onto Nova. Worth a look:", kind: "info" });
   } catch (e) {
     fail(e);
   }
@@ -686,7 +719,16 @@ async function showSprite(same) {
     ),
   );
   if (!evn) {
-    hd.append(el("div", "hint", "HD frames are kept in EVN-Native plug-ins (.evn); this file is a " + summary.format + "."));
+    const why = el("div", "hint", "HD frames are kept in EVN-Native plug-ins (.evn); this file is a " + summary.format + ". ");
+    const conv = el("button", "", "Save As .evn…");
+    conv.title = "Save a copy as an EVN-Native plug-in and go on editing that; the original stays as it is";
+    conv.onclick = async () => {
+      const ext = summary.layout === "EV Override" ? "evo" : summary.layout === "Escape Velocity" ? "ev" : "evn";
+      const stem = summary.name.replace(/\.[^.]*$/, "");
+      const path = await dialog.save({ defaultPath: summary.path.replace(/[^/\\]*$/, `${stem}.${ext}`), filters: [{ name: "EVN-Native plug-in", extensions: [ext] }] });
+      if (path) await saveTo(path);
+    };
+    hd.append(why, conv);
   } else {
     const hr = el("div", "row");
     hr.append(

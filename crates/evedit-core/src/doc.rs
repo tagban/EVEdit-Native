@@ -48,6 +48,12 @@ pub struct Part {
     entry: Option<usize>,
 }
 
+impl Part {
+    pub(crate) fn new(name: String, resources: ResourceFile, entry: Option<usize>) -> Part {
+        Part { name, resources, entry }
+    }
+}
+
 /// A resource in a document: which part, and where in that part's list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResRef {
@@ -277,6 +283,25 @@ impl Document {
 
     pub fn dirty(&self) -> bool {
         self.saved != Some(self.cursor)
+    }
+
+    /// The Mac file's name, Finder info and data fork, taken out (when it stops being one).
+    pub(crate) fn take_mac(&mut self) -> Option<MacFile> {
+        self.mac.take()
+    }
+
+    pub(crate) fn put_mac(&mut self, mac: Option<MacFile>) {
+        self.mac = mac;
+    }
+
+    /// No steps to undo or redo: what's open now is a new start (as after porting).
+    pub(crate) fn forget_history(&mut self) {
+        self.history.clear();
+        self.cursor = 0;
+    }
+
+    pub(crate) fn mark_saved(&mut self) {
+        self.saved = Some(self.cursor);
     }
 
     pub fn can_undo(&self) -> Option<&str> {
@@ -572,7 +597,7 @@ impl Document {
         Ok(())
     }
 
-    fn write_to(&self, path: &Path) -> Result<(), String> {
+    pub(crate) fn write_to(&self, path: &Path) -> Result<(), String> {
         let bytes = self.encode()?;
         if self.format == Format::MacFork {
             #[cfg(target_os = "macos")]

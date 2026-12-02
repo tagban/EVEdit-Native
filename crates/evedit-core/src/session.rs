@@ -21,7 +21,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("undo", "doc: undoes the last step"),
     ("redo", "doc: redoes the step undone last"),
     ("save", "doc: saves over the file, in the same form"),
-    ("save_as", "doc, path: saves to another file, in the same form, and edits that one"),
+    ("save_as", "doc, path, evn?, name?, author?, base?: saves to another file, in the same form, and edits that one; with evn, as an EVN-Native plug-in (.evn/.evo/.ev) instead, with name and author for its plugin.json, and for an EV or EV Override plug-in base, its TC's Nova Files folder to port it against"),
     ("close", "doc, force?: closes it; unsaved changes need force"),
     ("docs", "the open documents"),
     ("types", "game? (nova, override, ev), type?: the type table: each type's fields, offsets, sizes, options and references"),
@@ -198,6 +198,12 @@ impl Session {
                     "save" => {
                         doc.save()?;
                         Ok(json!({ "doc": id, "path": doc.path.display().to_string(), "state": Self::state(doc) }))
+                    }
+                    "save_as" if req.get("evn").and_then(Value::as_bool).unwrap_or(false) => {
+                        let text = |k: &str| req.get(k).and_then(Value::as_str).map(String::from);
+                        let how = crate::convert::AsEvn { name: text("name"), author: text("author"), base: text("base").map(PathBuf::from) };
+                        let converted = doc.save_as_evn(&PathBuf::from(arg_str(req, "path")?), how)?;
+                        Ok(json!({ "doc": id, "path": doc.path.display().to_string(), "converted": converted, "state": Self::state(doc) }))
                     }
                     "save_as" => {
                         doc.save_as(&PathBuf::from(arg_str(req, "path")?))?;

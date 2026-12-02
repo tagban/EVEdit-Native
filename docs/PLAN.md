@@ -178,7 +178,14 @@ So any assistant can look up the formats in one place.
 
 ### 9. Saving in other forms
 
-- Save As `.evn` from any form, so any plug-in can keep HD frames and credits.
+- **Save As `.evn` (done).** Any plug-in saves as an EVN-Native plug-in and editing goes on in
+  the new file: `evedit to-evn`, `save_as` with `evn`, or Save As… with a name ending `.evn`,
+  `.evo` or `.ev` (and a button where HD frames need one). A Nova plug-in in any form becomes
+  one `.rez` inside, its resources as they are, undo history kept. An EV or EV Override plug-in
+  in its own layout is ported onto Nova by `evfiles`' porter against its TC's own records
+  (EV Override for Nova's or EV Classic for Nova's Nova Files, which EV Edit asks for): checked
+  on the 306 single-file EV and EV Override plug-ins in the archive, every resource the same as
+  EVN-Native's converter makes. The original file is never changed.
 - Export to the original forms: a Mac resource fork (MacBinary or a file with a fork), and a
   `.rez` for Windows Nova.
 
@@ -199,5 +206,4 @@ So any assistant can look up the formats in one place.
 
 - Once, relaunching the app came up blank and didn't quit; it opened fine after that. Not seen
   again. Watch for it.
-- HD frames need an `.evn` (milestone 9 adds Save As `.evn`).
 - EV and EV Override plug-ins in their own layouts show bytes until milestone 6.

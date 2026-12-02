@@ -52,6 +52,8 @@ evedit sprite export <file> <type> <id> <sheet.png>
 evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
 evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
                  (--out <file> | --in-place)
+evedit to-evn <file> <out.evn> [--name <name>] [--author <who>] [--base <Nova Files>]
+                                            saved as an EVN-Native plug-in (see below)
 evedit spin <art.png> --preview <sheet.png> [--game nova|override|ev] [--frames 36] [--size N]
 evedit spin <art.png> <file> (--ship <id> | --spin <id>) --sprite <id> [--mask <id>]
             [--frames 36] [--size N] [--squash 0.75] (--out <file> | --in-place)
@@ -116,6 +118,14 @@ evedit spin raven.png "My Plug.evn" --ship 128 --sprite 1000 --out "My Plug 2.ev
 The art keeps its own size unless it's too big for the frame. `--preview sheet.png` shows the
 frames without changing anything. In the window, Spin Art… does the same, with the frames
 turning as you choose; dropping a PNG on the window starts it.
+
+## EVN-Native plug-ins
+
+An `.evn` (`.evo`, `.ev`) is a zip of a plug-in's `.rez` files with a `plugin.json`, and room
+for HD frames and credits. Any plug-in can be saved as one: `evedit to-evn`, or Save As… with a
+name ending `.evn`. An EV or EV Override plug-in in its own layout is ported onto Nova on the
+way, the same way EVN-Native's converter does it, so it needs the Nova Files folder of the TC it
+plays with (EV Override for Nova or EV Classic for Nova): `--base`, or the window asks.
 
 ## HD frames
 
