@@ -16,7 +16,9 @@
 //! - **The intro.** A starting character (`chär`) names up to four pictures (`Picts 1`..`4`,
 //!   shown `Delays` apart) and a description (`dësc`) as its Intro Text. Nova's pictures are
 //!   8200-8202 at 1024×768 with no text; EV's and EV Override's one picture, 8200 at 640×480,
-//!   with dësc 20000's text.
+//!   with dësc 20000's text (empty in both). EVN-Native shows a character's text in a box after
+//!   the pictures.
+//! - **The About screen** scrolls `dësc` 32767's text; Nova's acknowledgements are 32766.
 
 use crate::create::Base;
 use crate::doc::{Change, Document, Step};
@@ -28,11 +30,15 @@ use evfiles::graphics::{self, Image};
 use evfiles::{OsType, Resource, macroman};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 pub const TITLE: i16 = 131;
 pub const MENU: i16 = 8000;
 pub const LOGO: i16 = 8100;
+/// The About screen's text, which scrolls (all three games), and the text after it (Nova's
+/// acknowledgements; EV's and EV Override's haikus, left empty).
+pub const ABOUT: i16 = 32767;
+pub const THANKS: i16 = 32766;
 /// A planet on its default landscape shows this plus its Type.
 pub const LANDSCAPES: i16 = 10000;
 
@@ -121,8 +127,8 @@ pub fn resize(img: &Image, w: usize, h: usize) -> Image {
             }
             let a = acc[3] / 255.0;
             let o = (y * w + x) * 4;
-            for c in 0..3 {
-                out.rgba[o + c] = if a > 0.0 { (acc[c] / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
+            for (v, s) in out.rgba[o..o + 3].iter_mut().zip(&acc) {
+                *v = if a > 0.0 { (s / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
             }
             out.rgba[o + 3] = acc[3].round().clamp(0.0, 255.0) as u8;
         }
@@ -196,7 +202,7 @@ pub fn pict32(img: &Image) -> Result<Vec<u8>, String> {
 // --- in a plug-in --------------------------------------------------------------------------------
 
 /// A picture as the game would find it: this plug-in's, else the base game's.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct PictureView {
     pub id: i16,
     pub name: String,
@@ -250,6 +256,8 @@ pub struct Landscape {
 pub struct StartScreen {
     /// `title` (131), `menu` (8000) and `logo` (8100): each as the game finds it, if it has it.
     pub screens: Vec<Screen>,
+    /// The About screen's scrolling text (32767) and the one after it (32766).
+    pub texts: Vec<Text>,
     /// Each starting character's intro.
     pub intros: Vec<Intro>,
 }
@@ -261,6 +269,20 @@ pub struct Screen {
     pub id: i16,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub picture: Option<PictureView>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Text {
+    pub key: &'static str,
+    pub label: &'static str,
+    /// The `dësc`.
+    pub id: i16,
+    pub name: String,
+    pub text: String,
+    /// The game or this plug-in has it.
+    pub exists: bool,
+    /// This plug-in has it.
+    pub own: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -494,9 +516,20 @@ impl Document {
     /// The title, main menu, opening logo and each starting character's intro, as the game finds
     /// them, with PNGs if `png`.
     pub fn start_screen(&self, base: Option<&Base>, png: bool) -> Result<StartScreen, String> {
+        // each character's intro shows the same few pictures: each is read once
+        let mut seen: HashMap<i16, Option<PictureView>> = HashMap::new();
+        let mut picture = |id: i16| seen.entry(id).or_insert_with(|| self.picture(id, base, png).unwrap_or(None)).clone();
         let mut screens = Vec::new();
         for (key, label, id) in [("title", "Title (while it loads)", TITLE), ("menu", "Main menu", MENU), ("logo", "Opening logo", LOGO)] {
-            screens.push(Screen { key, label, id, picture: self.picture(id, base, png).unwrap_or(None) });
+            screens.push(Screen { key, label, id, picture: picture(id) });
+        }
+        let mut texts = Vec::new();
+        for (key, label, id) in [("about", "About screen (scrolls)", ABOUT), ("thanks", "Acknowledgements", THANKS)] {
+            let (name, text, exists, own) = match self.either("dësc", id, base) {
+                Some((d, own)) => (d.name_text(), self::text("dësc", d, "Description")?, true, own),
+                None => (String::new(), String::new(), false, false),
+            };
+            texts.push(Text { key, label, id, name, text, exists, own });
         }
         let mut intros = Vec::new();
         let mut chars = self.all_of("chär", base);
@@ -507,7 +540,7 @@ impl Document {
             for slot in 1..=4 {
                 let id = value("chär", r, &format!("Picts {slot}"))? as i16;
                 let delay = value("chär", r, &format!("Delays {slot}"))?;
-                let picture = if id > 0 { self.picture(id, base, png).unwrap_or(None) } else { None };
+                let picture = if id > 0 { picture(id) } else { None };
                 pictures.push(IntroPicture { slot, id, delay, picture });
             }
             let t = value("chär", r, "Intro Text")? as i16;
@@ -521,7 +554,7 @@ impl Document {
             };
             intros.push(Intro { id: r.id, name: r.name_text(), own, pictures, text });
         }
-        Ok(StartScreen { screens, intros })
+        Ok(StartScreen { screens, texts, intros })
     }
 
     /// `img` as `PICT id` (the title, the main menu, the logo, any picture), fitted to the one it
@@ -599,6 +632,32 @@ impl Document {
         let resources = Self::made(&changes, self);
         self.step(format!("intro picture {slot}"), changes);
         Ok(Placed { id: pict, width: Some(pic.width), height: Some(pic.height), resources, notes })
+    }
+
+    /// `text` as description `id` (the About screen's is 32767): this plug-in's changed, or the
+    /// base game's copied in and changed, or a new one. One undoable step.
+    pub fn set_description(&mut self, id: i16, text: &str, base: Option<&Base>) -> Result<Placed, String> {
+        self.need_nova()?;
+        let mut notes = Vec::new();
+        let change = match self.either("dësc", id, base) {
+            Some((d, own)) => {
+                let d = d.clone();
+                let rec = with("dësc", &d, "Description", json!(text))?;
+                self.put_record("dësc", &d, own, rec, base, &mut notes)?
+            }
+            None => {
+                let mut d = Resource::new(OsType::parse("dësc").unwrap(), id, "", crate::create::blank_record("dësc", id)?);
+                d.data = with("dësc", &d, "Description", json!(text))?;
+                if id == ABOUT {
+                    d.name = macroman::encode("About text").unwrap_or_default();
+                }
+                Change::Add { part: self.home_part(&[("dësc", id)]), res: d }
+            }
+        };
+        let changes = vec![change];
+        let resources = Self::made(&changes, self);
+        self.step(format!("text {id}"), changes);
+        Ok(Placed { id, width: None, height: None, resources, notes })
     }
 
     /// `text` as starting character `id`'s intro text: the description it names changed, or a

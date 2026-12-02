@@ -44,9 +44,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("picture", "doc, id: a PICT as the game finds it (this plug-in's, else the base game's): its size and its PNG"),
     ("set_picture", "doc, id, png or file, fit? (cover, contain, stretch or keep): the picture made from it, fitted to the one it replaces (the title is 131, the main menu 8000, the opening logo 8100); an undoable step"),
     ("landscape", "doc, id (a planet), png or file?, fit?: the landscape it shows, and which other planets show it; with a picture, the planet's own new landscape, fitted to the old one's size; an undoable step"),
-    ("start_screen", "doc, png? (false): the title, main menu, opening logo, and each starting character's intro pictures and text, as the game finds them"),
+    ("start_screen", "doc, png? (false): the title, main menu and opening logo pictures, the About screen's scrolling text, and each starting character's intro pictures and text, as the game finds them"),
     ("intro_picture", "doc, id (a chär), slot (1-4), png or file, fit?, delay?: an intro picture, fitted to the intro's; an undoable step"),
-    ("intro_text", "doc, id (a chär), text: the text that scrolls over its intro (a dësc, made if it names none); an undoable step"),
+    ("intro_text", "doc, id (a chär), text: its intro text, shown after its pictures (a dësc, made if it names none); an undoable step"),
+    ("set_text", "doc, id (a dësc), text: a description's text, the base game's copied in if need be (the About screen's scrolling text is 32767); an undoable step"),
     ("help", "these commands"),
 ];
 
@@ -379,9 +380,10 @@ impl Session {
                         let png = req.get("png").and_then(Value::as_bool).unwrap_or(false);
                         Ok(json!({ "doc": id, "start": doc.start_screen(base, png)?, "base": base.map(|b| b.game.clone()) }))
                     }
-                    "intro_text" => {
-                        let rid = Self::id16(req, "id")?.ok_or("give id: the chär's")?;
-                        let placed = doc.set_intro_text(rid, arg_str(req, "text")?, base)?;
+                    "intro_text" | "set_text" => {
+                        let rid = Self::id16(req, "id")?.ok_or("give id")?;
+                        let text = arg_str(req, "text")?;
+                        let placed = if cmd == "intro_text" { doc.set_intro_text(rid, text, base)? } else { doc.set_description(rid, text, base)? };
                         Ok(json!({ "doc": id, "placed": placed, "state": Self::state(doc) }))
                     }
                     "close" => {

@@ -34,6 +34,7 @@
     <aside id="side" hidden>
       <div class="sidetop">
         <button id="addres" disabled title="Add a new record: blank, or like another">Add…</button>
+        <button id="startbtn" disabled title="The title, the main menu and a new pilot's intro: pictures and text, with previews">Start screen</button>
         <button id="basebtn" class="base">Base game…</button>
       </div>
       <input id="filter" type="search" placeholder="Find a type, ID or name" spellcheck="false">
@@ -61,6 +62,8 @@
         <p id="ebase" class="dim"></p>
       </div>
 
+      <div id="start" class="start" hidden></div>
+
       <div id="res" hidden>
         <div class="res-head">
           <span id="rtype" class="rtype"></span>
@@ -75,6 +78,7 @@
         </div>
         <div id="rabout" class="dim about"></div>
         <div id="notes" class="notes" hidden></div>
+        <div id="scene" class="sprite scene" hidden></div>
         <div id="sprite" class="sprite" hidden></div>
         <div id="fields" class="fields"></div>
       </div>
@@ -115,6 +119,11 @@
   <dialog id="baser" class="picker formdlg">
     <div class="phead"><b>Base game</b><button id="bclose">Close</button></div>
     <div id="bform" class="fbody"></div>
+  </dialog>
+
+  <dialog id="introdlg" class="picker preview">
+    <div class="phead"><b id="ititle">Intro</b><span class="dim" id="inote"></span><button id="iclose">Close</button></div>
+    <div id="istage" class="istage"></div>
   </dialog>
 
   <footer id="status" class="status"></footer>

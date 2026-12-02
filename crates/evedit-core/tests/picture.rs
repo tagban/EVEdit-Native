@@ -174,6 +174,12 @@ fn start_screen_and_intro() {
     assert!(s.intros[0].own);
     assert!(!s.screens[0].picture.as_ref().unwrap().png.is_empty());
 
+    // the About screen's text: none in this game, so a new one
+    assert!(!s.texts[0].exists);
+    let about = doc.set_description(32767, "Made with EV Edit.", Some(&b)).unwrap();
+    assert_eq!(about.resources, ["dësc 32767"]);
+    assert_eq!(doc.start_screen(Some(&b), false).unwrap().texts[0].text, "Made with EV Edit.");
+
     // saved and opened again, it's all there
     doc.save().unwrap();
     let back = Document::open(&out).unwrap();

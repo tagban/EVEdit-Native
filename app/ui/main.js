@@ -60,6 +60,7 @@ function showState(st) {
   $("spinart").disabled = !open;
   const nova = open && summary.layout === "EV Nova";
   $("addres").disabled = !nova;
+  $("startbtn").disabled = !open;
   $("rdup").disabled = !nova;
   $("rrenum").disabled = !nova;
   $("rdel").disabled = !open;
@@ -125,6 +126,7 @@ async function showFirst() {
   resource = null;
   $("welcome").hidden = true;
   $("res").hidden = true;
+  $("start").hidden = true;
   $("ename").textContent = summary.plugin ? summary.plugin.name : summary.name;
   $("ebase").textContent = base ? `IDs you add stay clear of ${base.game}'s own.` : "Pick its base game (on the left) so the IDs you add stay clear of the game's own.";
 }
@@ -263,6 +265,7 @@ async function select(part, index, keepScroll) {
     $("empty").hidden = true;
     showResource(keepScroll);
     showSprite(same);
+    showScene();
     showTree();
     const sel = document.querySelector(".item.sel");
     if (sel) sel.scrollIntoView({ block: "nearest" });
@@ -448,6 +451,8 @@ function showResource(keepScroll) {
   const y = pane.scrollTop;
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
   $("welcome").hidden = true;
+  $("start").hidden = true;
+  $("startbtn").classList.remove("on");
   $("res").hidden = false;
   $("rtype").textContent = r.type;
   $("rid").textContent = r.id;
@@ -1094,6 +1099,336 @@ $("spinner").addEventListener("close", () => {
 });
 
 
+// --- pictures in place: landscapes and the start screen ---------------------------------------
+// crates/evedit-core/src/picture.rs. A planet's landscape, the title, the main menu, the About
+// screen's scrolling text and a new pilot's intro, each shown as the game will show it. A picture
+// (PNG or JPEG) is fitted to the one it replaces: Fill crops evenly, Fit puts it on black,
+// Stretch stretches.
+
+const FIT = [["cover", "Fill"], ["contain", "Fit"], ["stretch", "Stretch"]];
+let fit = store("evedit.fit", "cover");
+const fitSeg = () => {
+  const box = seg(FIT, fit, (v) => {
+    fit = v;
+    keep("evedit.fit", v);
+    box.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", FIT[i][0] === v));
+  });
+  box.title = "How a picture of another shape is fitted: Fill crops it evenly, Fit puts it on black, Stretch stretches it";
+  return box;
+};
+
+const pickPicture = (title) =>
+  dialog.open({ multiple: false, directory: false, title, filters: [{ name: "Pictures", extensions: ["png", "jpg", "jpeg"] }] });
+
+const whose = (p) => (p.own ? "this plug-in's" : base ? `${base.game}'s` : "the game's");
+
+function pictureBox(p, missing) {
+  if (!p || !p.png) return el("div", "nopic", missing);
+  const img = el("img", "pic");
+  img.src = "data:image/png;base64," + p.png;
+  img.width = p.width;
+  img.height = p.height;
+  img.alt = `PICT ${p.id}`;
+  img.title = `PICT ${p.id}, ${p.width}×${p.height}, ${whose(p)}`;
+  return img;
+}
+
+function placedNote(a, what) {
+  const notes = a.placed.notes || [];
+  status(`${what}${notes.length ? ` (${notes.join("; ")})` : ""}. Save to keep it.`, "ok");
+}
+
+// After a change made through a picture: the list again, and the same view.
+async function afterPicture(a) {
+  showState(a.state);
+  await refreshSummary();
+}
+
+// A planet's landscape, above its fields.
+async function showScene() {
+  const box = $("scene");
+  if (!resource || resource.type !== "spöb" || !isNova()) {
+    box.hidden = true;
+    box.textContent = "";
+    return;
+  }
+  const id = resource.id;
+  let a;
+  try {
+    a = await req({ cmd: "landscape", doc, id });
+  } catch (e) {
+    box.hidden = false;
+    box.textContent = "";
+    box.append(hint(`Can't show its landscape: ${e.message}`));
+    return;
+  }
+  if (!resource || resource.type !== "spöb" || resource.id !== id) return;
+  const l = a.landscape;
+  box.hidden = false;
+  box.textContent = "";
+  const head = el("div", "row");
+  const bits = [`PICT ${l.id}`, l.exists ? (l.own ? "this plug-in's" : base ? `${base.game}'s` : "the game's") : "not found"];
+  if (!l.custom) bits.push("the default for planets drawn like it");
+  if (l.shared_with.length) bits.push(`shown at ${l.shared_with.length} other planet${l.shared_with.length > 1 ? "s" : ""} too`);
+  head.append(el("b", "", "Landscape"), el("span", "dim", bits.join(" · ")));
+  box.append(head);
+  const missing = base
+    ? `PICT ${l.id} isn't in this plug-in or ${base.game}: the planet shows no landscape.`
+    : `PICT ${l.id} isn't in this plug-in. Choose the base game (on the left) to see the game's own.`;
+  box.append(pictureBox(a.picture, missing));
+  const row = el("div", "row");
+  const b = el("button", "primary", "Import picture…");
+  b.title = "A PNG or JPEG for this planet's landscape: the planet gets a picture of its own, so others that looked the same keep theirs";
+  b.onclick = () => importLandscape(id);
+  const size = l.width && l.height ? `${l.width}×${l.height}` : "the game's landscape size";
+  row.append(b, fitSeg(), el("span", "hint inline", `Made ${size}, the size the game shows it.`));
+  box.append(row);
+}
+
+async function importLandscape(id) {
+  const file = await pickPicture("A picture for the planet's landscape");
+  if (!file) return;
+  try {
+    status("Making the landscape…");
+    const a = await req({ cmd: "landscape", doc, id, file, fit });
+    await afterPicture(a);
+    const at = findRes("spöb", id);
+    if (at) await select(at.part, at.index, true);
+    placedNote(a, `New landscape, PICT ${a.placed.id}`);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+// The start screen: its pictures, the About screen's text, and each character's intro.
+let startRun = 0;
+async function showStart() {
+  if (doc === null) return;
+  current = null;
+  resource = null;
+  clearInterval(anim);
+  $("welcome").hidden = true;
+  $("empty").hidden = true;
+  $("res").hidden = true;
+  const box = $("start");
+  box.hidden = false;
+  box.textContent = "";
+  showTree();
+  $("startbtn").classList.add("on");
+  box.append(el("h2", "", "Start screen"));
+  const lead = el("p", "dim lead", "What the game shows before you fly: the title while it loads, the main menu, the About screen's scrolling text, and a new pilot's intro. Each picture is made the size of the one it replaces.");
+  box.append(lead);
+  if (!isNova()) {
+    box.append(el("p", "notes", "Pictures go in place in plug-ins in Nova's layout: Save As .evn first."));
+    return;
+  }
+  if (!base) box.append(el("p", "notes", "Choose the base game (on the left) to see the game's own pictures here, and to fit yours to their size."));
+  const wait = el("p", "dim", "Reading the pictures…");
+  box.append(wait);
+  const run = ++startRun;
+  let s;
+  try {
+    s = (await req({ cmd: "start_screen", doc, png: true })).start;
+  } catch (e) {
+    wait.remove();
+    box.append(hint(`Can't show it: ${e.message}`));
+    return;
+  }
+  wait.remove();
+  // another view, or the view again, while it read
+  if (box.hidden || run !== startRun) return;
+  const tools = el("div", "row");
+  tools.append(el("span", "dim", "Pictures of another shape:"), fitSeg());
+  box.append(tools);
+  box.append(el("h3", "", "Pictures"));
+  const cards = el("div", "cards");
+  for (const sc of s.screens) {
+    const p = sc.picture;
+    const meta = p ? `PICT ${sc.id} · ${p.width}×${p.height} · ${whose(p)}` : `PICT ${sc.id} · not in this plug-in${base ? ` or ${base.game}` : ""}`;
+    cards.append(card(sc.label, p, meta, () => importStart(sc.id, sc.label), "No picture"));
+  }
+  box.append(cards);
+  for (const t of s.texts) box.append(textBlock(t));
+  for (const it of s.intros) box.append(introBlock(it));
+}
+
+function card(title, p, meta, onImport, missing) {
+  const c = el("div", "card");
+  const b = el("button", "", "Import picture…");
+  b.onclick = onImport;
+  c.append(el("div", "ctitle", title), pictureBox(p, missing), el("div", "dim cmeta", meta), b);
+  return c;
+}
+
+async function importStart(id, label) {
+  const file = await pickPicture(`A picture for the ${label.toLowerCase()}`);
+  if (!file) return;
+  try {
+    status("Making the picture…");
+    const a = await req({ cmd: "set_picture", doc, id, file, fit });
+    await afterPicture(a);
+    await showStart();
+    placedNote(a, `${label}: PICT ${id}, ${a.placed.width}×${a.placed.height}`);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+// A text, the Set button lit once it's changed; Preview shows it the way the game does.
+function textEditor(value, placeholder, set, preview) {
+  const wrap = el("div");
+  const ta = el("textarea", "introtext");
+  ta.value = value;
+  ta.placeholder = placeholder;
+  ta.spellcheck = true;
+  const row = el("div", "row");
+  const go = el("button", "", "Set text");
+  go.disabled = true;
+  ta.oninput = () => (go.disabled = false);
+  go.onclick = async () => {
+    go.disabled = true;
+    if (!(await set(ta.value))) go.disabled = false;
+  };
+  const pv = el("button", "", "Preview");
+  pv.onclick = () => preview(ta.value);
+  row.append(go, pv);
+  wrap.append(ta, row);
+  return { wrap, row };
+}
+
+function textBlock(t) {
+  const box = el("div");
+  box.append(el("h3", "", t.label));
+  const where = t.exists ? `dësc ${t.id}${t.name ? ` “${t.name}”` : ""} · ${t.own ? "this plug-in's" : base ? `${base.game}'s` : "the game's"}` : `dësc ${t.id} · none yet: setting it makes one`;
+  const ed = textEditor(
+    t.text,
+    t.key === "about" ? "The text the About screen scrolls" : "Text",
+    async (text) => {
+      try {
+        const a = await req({ cmd: "set_text", doc, id: t.id, text });
+        await afterPicture(a);
+        placedNote(a, `${t.label}: dësc ${t.id}`);
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    (text) => previewText(t.label, text),
+  );
+  ed.row.append(el("span", "hint inline", where));
+  box.append(ed.wrap);
+  return box;
+}
+
+function introBlock(it) {
+  const box = el("div");
+  box.append(el("h3", "", `New pilot's intro: ${it.name.replace(/^\./, "")} (chär ${it.id}${it.own ? "" : base ? `, ${base.game}'s` : ""})`));
+  const cards = el("div", "cards");
+  for (const p of it.pictures) {
+    let meta = p.id > 0 ? `PICT ${p.id}` + (p.picture ? ` · ${p.picture.width}×${p.picture.height} · ${whose(p.picture)}` : " · not found") : "Empty: a picture here is shown next";
+    if (p.id > 0 && p.delay > 0) meta += ` · delay ${p.delay}`;
+    cards.append(card(`Picture ${p.slot}`, p.picture, meta, () => importIntro(it.id, p.slot), p.id > 0 ? "Not found" : "Empty"));
+  }
+  box.append(cards);
+  box.append(el("div", "ctitle", "Its text, shown in a box after the pictures"));
+  const ed = textEditor(
+    it.text ? it.text.text : "",
+    "What a new pilot reads before flying",
+    async (text) => {
+      try {
+        const a = await req({ cmd: "intro_text", doc, id: it.id, text });
+        await afterPicture(a);
+        placedNote(a, `Intro text: dësc ${a.placed.id}`);
+        await showStart();
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    (text) => previewIntro(it, text),
+  );
+  ed.row.append(el("span", "hint inline", it.text ? `dësc ${it.text.id} · ${it.text.own ? "this plug-in's" : base ? `${base.game}'s` : "the game's"}` : "No text yet: setting it makes a dësc for it"));
+  box.append(ed.wrap);
+  return box;
+}
+
+async function importIntro(id, slot) {
+  const file = await pickPicture(`A picture for the intro, picture ${slot}`);
+  if (!file) return;
+  try {
+    status("Making the picture…");
+    const a = await req({ cmd: "intro_picture", doc, id, slot, file, fit });
+    await afterPicture(a);
+    await showStart();
+    placedNote(a, `Intro picture ${slot}: PICT ${a.placed.id}`);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+// --- previews: the About screen's scroll, and a new pilot's intro ---
+let previewTimer = null;
+
+function openPreview(title, note) {
+  clearTimeout(previewTimer);
+  $("ititle").textContent = title;
+  $("inote").textContent = note;
+  const stage = $("istage");
+  stage.textContent = "";
+  if (!$("introdlg").open) $("introdlg").showModal();
+  return stage;
+}
+
+function closePreview() {
+  clearTimeout(previewTimer);
+  $("istage").textContent = "";
+  $("introdlg").close();
+}
+
+// Text rising from the bottom to off the top, at a reading pace.
+function scrollText(stage, text) {
+  const t = el("div", "scroll", text || "(no text)");
+  stage.append(t);
+  const travel = stage.clientHeight + t.clientHeight;
+  const secs = Math.max(8, travel / 28);
+  t.animate([{ transform: "translateY(0)" }, { transform: `translateY(-${travel}px)` }], { duration: secs * 1000, iterations: Infinity });
+}
+
+function previewText(label, text) {
+  const stage = openPreview(label, "The text rising as the About screen scrolls it; the game's own font and box differ.");
+  scrollText(stage, text);
+}
+
+function previewIntro(it, text) {
+  const stage = openPreview(`Intro: ${it.name.replace(/^\./, "")}`, "Each picture in turn, then the text in a box, as EVN-Native shows them. Click to go on.");
+  const pics = it.pictures.filter((p) => p.picture && p.picture.png);
+  let k = 0;
+  const step = () => {
+    clearTimeout(previewTimer);
+    stage.textContent = "";
+    if (k < pics.length) {
+      const img = el("img");
+      img.src = "data:image/png;base64," + pics[k].picture.png;
+      stage.append(img);
+      k += 1;
+      previewTimer = setTimeout(step, 4000);
+    } else {
+      const box = el("div", "ibox", text || "(no text: the game goes straight to space)");
+      stage.append(box);
+      k = 0;
+      previewTimer = setTimeout(step, 9000);
+    }
+  };
+  stage.onclick = step;
+  step();
+}
+
+$("iclose").onclick = closePreview;
+$("introdlg").addEventListener("close", () => clearTimeout(previewTimer));
+$("startbtn").onclick = showStart;
+
 // --- base games, new plug-ins and TCs, adding, renumbering, deleting ---------------------------
 // crates/evedit-core/src/create.rs. The base game is the one plug-ins build on: its Nova Files
 // folder, or a TC's folder or zip. EV Edit remembers each game's on this computer and picks it up
@@ -1150,7 +1485,9 @@ async function useBase(path, quiet) {
   keep("evedit.bases", Object.assign(knownBases(), { [base.game]: base.path }));
   showBase();
   if (!quiet) status(`Building on ${base.game}: ${base.resources} resources in ${base.files.length} files`, "ok");
-  if (doc !== null && !current) showFirst();
+  if (doc !== null && !$("start").hidden) showStart();
+  else if (doc !== null && !current) showFirst();
+  else if (resource && resource.type === "spöb") showScene();
   return base;
 }
 

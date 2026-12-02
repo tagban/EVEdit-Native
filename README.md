@@ -11,6 +11,9 @@ A plug-in editor for Escape Velocity, EV Override and EV Nova, part of
   for big screens. Ships, weapons and sprites copy in from other plug-ins, credited.
 - The sprite spinner turns one picture of a ship from above into the frames each game turns it
   with: Nova's `rlëD` and `shän`, or EV and EV Override's sprite and mask `PICT`s and `spïn`.
+- Pictures go in place from a PNG or JPEG, fitted to the one they replace: a planet's landscape,
+  the title, the main menu, and a new pilot's intro. The About screen's text and the intro's
+  text are edited beside them, with previews.
 - Black or white, following the system or set in the bar.
 - Assistants (Claude, Gemini and others) drive it through the same commands as the window.
 
@@ -27,6 +30,9 @@ on both at once), patch it in `.cargo/config.toml`, which git ignores:
 [patch."https://github.com/tagban/EVN-Native"]
 evfiles = { path = "/path/to/EVN-Native/crates/evfiles" }
 ```
+
+A patch drops the `source` line from `evfiles` in `Cargo.lock`; don't commit the lock that way,
+since the Windows and Linux builds use `--locked`.
 
 Then:
 
@@ -86,7 +92,8 @@ evedit set "My Plug.evn" shïp 128 "Cargo Capacity=40" --out "My Plug 2.evn"
 `evedit json` answers the same requests as the window. `{"cmd": "help"}` lists them: open, read,
 set, rename, undo, redo, save, save_as, types, sprite, set_sprite, adjust_sprite, make_hd,
 set_hd, hd, remove_hd, copy_from, spin, base, new, free_ids, add, delete, renumber, references,
-close. A resource is named by `type` and `id`.
+picture, set_picture, landscape, start_screen, intro_picture, intro_text, set_text, close. A
+resource is named by `type` and `id`.
 
 ```json
 {"cmd": "open", "path": "My Plug.evn"}
@@ -109,7 +116,9 @@ evedit dump "EV Nova/Nova Files" --fields --lines > nova.jsonl
 `evedit mcp` is an MCP server on standard input and output. Its tools are the same commands:
 open, read, set, rename, undo, redo, types, sprite (a picture the assistant can see), set_sprite,
 adjust_sprite, make_hd, set_hd, copy_from, spin, base, free_ids, add, delete, renumber,
-references, and new, save and save_as, which an assistant should use only when you ask. There's no tool to publish. Its resources are each game's type table
+references, picture and landscape (pictures it can see), set_picture, start_screen,
+intro_picture, intro_text, set_text, and new, save and save_as, which an assistant should use
+only when you ask. There's no tool to publish. Its resources are each game's type table
 (`evedit://types/nova`) and the open plug-ins' summaries.
 
 Claude Code:
@@ -143,6 +152,29 @@ evedit spin raven.png "My Plug.evn" --ship 128 --sprite 1000 --out "My Plug 2.ev
 The art keeps its own size unless it's too big for the frame. `--preview sheet.png` shows the
 frames without changing anything. In the window, Spin Art… does the same, with the frames
 turning as you choose; dropping a PNG on the window starts it.
+
+## Pictures in place
+
+A picture (PNG or JPEG) goes in as the game's own: made the size of the one it replaces, and
+fitted to it by Fill (crop evenly, the default), Fit (inside, on black) or Stretch. This is for
+plug-ins in Nova's layout (`.evn` and Nova `.rez`), with the base game set so EV Edit knows the
+pictures it replaces.
+
+- **A planet's landscape:** in the window, above a `spöb`'s fields, as the game shows it when you
+  land. Most planets share their landscape with others drawn alike (`PICT` 10000 + their Type), so
+  Import gives the planet one of its own (its Custom Landscape) and the others keep theirs.
+- **The start screen** (the bar's Start screen): the title shown while the game loads (`PICT`
+  131), the main menu (8000) and the opening logo (8100); the About screen's text (`dësc` 32767)
+  and the acknowledgements (32766); and each starting character's intro, its pictures one to four
+  and its text, shown in a box after them. Preview shows the About text scrolling and the intro
+  as it plays.
+
+```json
+{"cmd": "landscape", "id": 137, "file": "dock.jpg"}
+{"cmd": "set_picture", "id": 131, "file": "title.png", "fit": "contain"}
+{"cmd": "intro_picture", "id": 128, "slot": 1, "file": "intro.png"}
+{"cmd": "set_text", "id": 32767, "text": "My TC\nby me"}
+```
 
 ## New plug-ins and TCs
 
