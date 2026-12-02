@@ -8,15 +8,19 @@
 use evedit_core::Session;
 use serde_json::Value;
 use std::sync::Mutex;
+use tauri::Manager;
 
 struct Open(Mutex<Session>);
 
 /// Files named on the command line, opened when the window is ready.
 struct Initial(Vec<String>);
 
+/// Answers on a worker thread, so reading a game's data or making a TC doesn't stop the window.
 #[tauri::command]
-fn request(open: tauri::State<Open>, req: Value) -> Value {
-    open.0.lock().unwrap().handle(&req)
+async fn request(app: tauri::AppHandle, req: Value) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Open>().0.lock().unwrap().handle(&req))
+        .await
+        .unwrap_or_else(|e| serde_json::json!({ "ok": false, "error": e.to_string() }))
 }
 
 #[tauri::command]

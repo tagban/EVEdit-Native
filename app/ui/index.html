@@ -8,6 +8,7 @@
 </head>
 <body>
   <header class="bar">
+    <button id="newplug" title="Start a new plug-in or total conversion on a base game (⌘N)">New…</button>
     <button id="open" title="Open a plug-in (⌘O)">Open…</button>
     <button id="save" disabled title="Save over the file, in the same form (⌘S)">Save</button>
     <button id="saveas" disabled title="Save to another file, in the same form, or name it .evn, .evo or .ev for an EVN-Native plug-in (⇧⌘S)">Save As…</button>
@@ -31,6 +32,10 @@
 
   <main>
     <aside id="side" hidden>
+      <div class="sidetop">
+        <button id="addres" disabled title="Add a new record: blank, or like another">Add…</button>
+        <button id="basebtn" class="base">Base game…</button>
+      </div>
       <input id="filter" type="search" placeholder="Find a type, ID or name" spellcheck="false">
       <div id="tree"></div>
     </aside>
@@ -45,6 +50,15 @@
           change can be undone, and nothing is written until you save. A file is saved in the form
           it came in.</p>
         <button id="open2">Open a plug-in…</button>
+        <button id="new2">Start a new one…</button>
+      </div>
+
+      <div id="empty" class="welcome" hidden>
+        <h1 id="ename"></h1>
+        <p>Nothing in it yet. <b>Add…</b> makes a new record, blank or like one of the base game's;
+          <b>Copy In…</b> brings one from another plug-in, with its art; <b>Spin Art…</b> turns a
+          picture into a ship's frames.</p>
+        <p id="ebase" class="dim"></p>
       </div>
 
       <div id="res" hidden>
@@ -53,6 +67,11 @@
           <span id="rid" class="rid"></span>
           <input id="rname" class="rname" spellcheck="false" title="The resource's name">
           <span id="rsize" class="dim"></span>
+          <span class="rtools">
+            <button id="rdup" title="A new one like this, at a free ID, with what's tied to it">Duplicate</button>
+            <button id="rrenum" title="Give it another ID: what's tied to it moves too, and every field naming them changes">Renumber…</button>
+            <button id="rdel" title="Delete it, and what's tied to it by number">Delete</button>
+          </span>
         </div>
         <div id="rabout" class="dim about"></div>
         <div id="notes" class="notes" hidden></div>
@@ -79,6 +98,23 @@
       <div id="sform" class="sform"></div>
     </div>
     <div class="sfoot"><span id="snote" class="dim"></span><button id="sgo" class="primary" disabled>Spin</button></div>
+  </dialog>
+
+  <dialog id="maker" class="picker formdlg">
+    <div class="phead"><b>New</b><button id="mclose">Close</button></div>
+    <div id="mform" class="fbody"></div>
+    <div class="ffoot"><span id="mnote" class="dim"></span><button id="mgo" class="primary">Make…</button></div>
+  </dialog>
+
+  <dialog id="adder" class="picker formdlg">
+    <div class="phead"><b>Add</b><button id="aclose">Close</button></div>
+    <div id="aform" class="fbody"></div>
+    <div class="ffoot"><span id="anote" class="dim"></span><button id="ago" class="primary">Add</button></div>
+  </dialog>
+
+  <dialog id="baser" class="picker formdlg">
+    <div class="phead"><b>Base game</b><button id="bclose">Close</button></div>
+    <div id="bform" class="fbody"></div>
   </dialog>
 
   <footer id="status" class="status"></footer>

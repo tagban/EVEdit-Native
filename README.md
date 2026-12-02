@@ -150,6 +150,10 @@ Override for Nova and EV Classic for Nova), or another TC. Give EV Edit that gam
   Stellars" 10000 (`gövt` 128) says 10012 once the government is 140. **Deleting** says which
   fields still name what's gone.
 
+In the window: New… (⌘N) makes either, Add… or the "+" by a type adds a resource, and
+Duplicate, Renumber… and Delete sit by each resource's name. The base game is remembered for
+each game, and a `Nova Files` folder or TC zip dropped on the window becomes the base.
+
 ```bash
 evedit new "Rebels.evo" --name "Rebel Ships" --base "EV Nova/EV Override/Nova Files"
 evedit add "Rebels.evo" shïp --like 128 --base "EV Nova/EV Override/Nova Files" --in-place

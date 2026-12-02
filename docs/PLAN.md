@@ -199,7 +199,14 @@ So any assistant can look up the formats in one place.
   rewrites each field naming them in its own way; it refuses when a field can't hold the new ID,
   or the file has it. HD frames move with a sprite. Deleting takes what's tied too, and says
   which fields still name it. Both are one undoable step.
-- In the window: New…, Base Game…, and Add, Duplicate, Renumber and Delete on resources.
+- **In the window (done).** New… (a plug-in or a TC, on the base or on nothing), Base Game…
+  (a folder or a TC's zip, remembered for each game and found again when a plug-in of that
+  game opens), Add… (a "+" by each type, a free ID, blank or like another), and Duplicate,
+  Renumber (in place, on the ID) and Delete (it says what still names it) on a resource. A
+  folder or zip dropped on the window, or given at launch, that isn't a plug-in becomes the
+  base. Checked by clicks on a copy, building on EV Override for Nova: add, duplicate, the
+  renumber box, delete, undo, and the New and Base dialogs; typing and the save panel weren't
+  reachable from a background test.
 - Next: references from the base game's records into a plug-in (a plug-in that renumbers a
   ship the base's missions name); renumbering several at once (a block of IDs, to make room).
 - Play-test: hand the plug-in to EVN-Native's launcher and play it.

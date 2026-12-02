@@ -43,6 +43,9 @@ function status(text, kind = "") {
 }
 
 const fail = (e) => status(String(e && e.message ? e.message : e), "error");
+// anything that goes wrong unseen shows in the status line
+window.addEventListener("error", (e) => fail(e.message));
+window.addEventListener("unhandledrejection", (e) => fail(e.reason));
 
 // --- the file ----------------------------------------------------------------------------------
 
@@ -55,6 +58,11 @@ function showState(st) {
   $("redo").disabled = !open || !summary.redo;
   $("copyin").disabled = !open;
   $("spinart").disabled = !open;
+  const nova = open && summary.layout === "EV Nova";
+  $("addres").disabled = !nova;
+  $("rdup").disabled = !nova;
+  $("rrenum").disabled = !nova;
+  $("rdel").disabled = !open;
   $("undo").title = summary && summary.undo ? `Undo ${summary.undo} (⌘Z)` : "Nothing to undo";
   $("redo").title = summary && summary.redo ? `Redo ${summary.redo} (⇧⌘Z)` : "Nothing to redo";
   $("dirty").hidden = !open || !summary.dirty;
@@ -86,22 +94,39 @@ async function openPath(path) {
     if (!ok) return;
   }
   try {
-    const a = await req({ cmd: "open", path });
-    if (doc !== null) await req({ cmd: "close", doc, force: true }).catch(() => {});
-    doc = a.doc;
-    summary = a.summary;
-    current = null;
-    resource = null;
-    $("filter").value = "";
-    showFile();
-    showTree();
-    const first = summary.types.find((g) => g.template) || summary.types[0];
-    if (first) await select(first.resources[0].part, first.resources[0].index);
+    await adopt(await req({ cmd: "open", path }));
     const warn = summary.warnings && summary.warnings.length ? ` — ${summary.warnings[0]}` : "";
     status(`Opened ${summary.name}: ${summary.resources} resources in ${summary.types.length} types${warn}`);
+    autoBase();
   } catch (e) {
     fail(e);
   }
+}
+
+// Makes an opened (or new) document the one shown, closing the one before.
+async function adopt(a) {
+  if (doc !== null && doc !== a.doc) await req({ cmd: "close", doc, force: true }).catch(() => {});
+  doc = a.doc;
+  summary = a.summary;
+  current = null;
+  resource = null;
+  $("filter").value = "";
+  showFile();
+  showTree();
+  await showFirst();
+}
+
+// The first resource with a form, or, in an empty plug-in, what to do next.
+async function showFirst() {
+  const first = summary.types.find((g) => g.template) || summary.types[0];
+  $("empty").hidden = !!first;
+  if (first) return select(first.resources[0].part, first.resources[0].index);
+  current = null;
+  resource = null;
+  $("welcome").hidden = true;
+  $("res").hidden = true;
+  $("ename").textContent = summary.plugin ? summary.plugin.name : summary.name;
+  $("ebase").textContent = base ? `IDs you add stay clear of ${base.game}'s own.` : "Pick its base game (on the left) so the IDs you add stay clear of the game's own.";
 }
 
 async function pickAndOpen() {
@@ -176,7 +201,8 @@ async function undoRedo(cmd) {
     const a = await req({ cmd, doc });
     await refreshSummary();
     if (a.changed) await select(a.changed.part, a.changed.index, true);
-    else if (current) await select(current.part, current.index, true);
+    else if (current && stillThere(current)) await select(current.part, current.index, true);
+    else await showFirst();
     status(cmd === "undo" ? "Undone" : "Redone");
   } catch (e) {
     fail(e);
@@ -201,6 +227,15 @@ function showTree() {
     head.title = g.about ? cap(g.about) : "";
     head.append(el("span", "gtype", g.type), el("span", "gcount", String(g.resources.length)));
     if (!g.template) head.append(el("span", "notmpl", "bytes"));
+    if (summary.layout === "EV Nova" && NEW_TYPES.includes(g.type)) {
+      const add = el("button", "gadd", "+");
+      add.title = `Add a ${g.type}`;
+      add.onclick = (e) => {
+        e.stopPropagation();
+        openAdder(g.type);
+      };
+      head.append(add);
+    }
     head.onclick = () => {
       closed.has(g.type) ? closed.delete(g.type) : closed.add(g.type);
       showTree();
@@ -225,6 +260,7 @@ async function select(part, index, keepScroll) {
     const same = current && current.part === part && current.index === index;
     current = { part, index };
     resource = a.resource;
+    $("empty").hidden = true;
     showResource(keepScroll);
     showSprite(same);
     showTree();
@@ -1057,6 +1093,404 @@ $("spinner").addEventListener("close", () => {
   clearTimeout(spinTimer);
 });
 
+
+// --- base games, new plug-ins and TCs, adding, renumbering, deleting ---------------------------
+// crates/evedit-core/src/create.rs. The base game is the one plug-ins build on: its Nova Files
+// folder, or a TC's folder or zip. EV Edit remembers each game's on this computer and picks it up
+// again when a plug-in for that game opens.
+
+let base = null; // the session's base: {game, path, extension, files, resources, types}
+
+// The types Add can make blank (the rest come from Copy In, Spin Art, or like another).
+const NEW_TYPES = ["bööm", "chär", "cölr", "crön", "dësc", "düde", "flët", "gövt", "ïntf", "jünk", "mïsn", "nëbu", "öops", "oütf", "përs", "ränk", "röid", "shän", "shïp", "spïn", "spöb", "sÿst", "wëap", "STR#"];
+const NOUN = { "bööm": "explosion", "chär": "starting character", "cölr": "interface colours", "crön": "timed event", "dësc": "description", "düde": "mix of ships", "flët": "fleet", "gövt": "government", "ïntf": "status bar", "jünk": "commodity", "mïsn": "mission", "nëbu": "nebula", "öops": "planetary event", "oütf": "outfit", "përs": "named person", "ränk": "rank", "röid": "asteroid type", "shän": "ship's graphics", "shïp": "ship", "spïn": "sprite", "spöb": "stellar object", "sÿst": "star system", "wëap": "weapon", "STR#": "list of strings" };
+// What Nova ties to a resource by number (crates/evedit-core/src/ids.rs, LINKED).
+const TIED = {
+  "shïp": [["shän", 0, "graphics"], ["PICT", 2872, "target picture"], ["PICT", 4872, "shipyard picture"], ["dësc", 12872, "shipyard text"], ["dësc", 13872, "escort text"]],
+  "oütf": [["PICT", 5872, "outfitter picture"], ["dësc", 2872, "outfitter text"]],
+  "mïsn": [["dësc", 3872, "offer text"]],
+  "spöb": [["dësc", 0, "spaceport text"], ["dësc", 9872, "bar text"]],
+  "gövt": [["STR#", 6872, "ship greetings"]],
+};
+const tiedHere = (type, id) => (TIED[type] || []).filter(([t, off]) => findRes(t, id + off)).map(([t, off, what]) => `${t} ${id + off} (${what})`);
+const stillThere = (at) => summary.types.some((g) => g.resources.some((r) => r.part === at.part && r.index === at.index));
+const short = (p) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+
+function store(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function keep(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    // not remembered, but used
+  }
+}
+
+// game name → its data's path, for the bases used on this computer
+const knownBases = () => store("evedit.bases", {});
+
+function showBase() {
+  const b = $("basebtn");
+  b.textContent = base ? `Base: ${base.game}` : "Base game…";
+  b.title = base
+    ? `Building on ${base.game} (${base.path}): free IDs avoid its own, and new records can start from its. Click to change.`
+    : "Pick the game this plug-in builds on: its Nova Files folder, or a TC's folder or zip. Then the IDs you add stay clear of its own.";
+}
+
+// Reads a game's data to build on; throws if it isn't one.
+async function useBase(path, quiet) {
+  status(`Reading ${short(path)}…`);
+  base = (await req({ cmd: "base", path })).base;
+  keep("evedit.bases", Object.assign(knownBases(), { [base.game]: base.path }));
+  showBase();
+  if (!quiet) status(`Building on ${base.game}: ${base.resources} resources in ${base.files.length} files`, "ok");
+  if (doc !== null && !current) showFirst();
+  return base;
+}
+
+async function setBase(path, quiet) {
+  try {
+    return await useBase(path, quiet);
+  } catch (e) {
+    fail(e);
+    return null;
+  }
+}
+
+async function clearBase() {
+  await req({ cmd: "base", clear: true }).catch(() => {});
+  base = null;
+  showBase();
+}
+
+// A plug-in for a game whose data EV Edit has used before builds on it again.
+async function autoBase() {
+  const game = (summary.plugin && summary.plugin.game) || summary.layout;
+  if (base && base.game === game) return;
+  const path = knownBases()[game];
+  if (path) await setBase(path, true);
+}
+
+async function pickBaseFolder() {
+  const p = await dialog.open({ directory: true, multiple: false, title: "The game's Nova Files folder, or a TC's folder" });
+  return p ? setBase(p) : null;
+}
+
+async function pickBaseZip() {
+  const p = await dialog.open({ directory: false, multiple: false, title: "A TC's zip", filters: [{ name: "Zip", extensions: ["zip", "evn", "nplay"] }] });
+  return p ? setBase(p) : null;
+}
+
+// The games used before, to pick from, and a folder or a zip for another.
+function baseChooser(after) {
+  const box = el("div", "games");
+  for (const [game, path] of Object.entries(knownBases())) {
+    const b = el("button", base && base.path === path ? "on" : "", `${game} — ${short(path)}`);
+    b.title = path;
+    b.onclick = async () => {
+      if (await setBase(path)) after();
+    };
+    box.append(b);
+  }
+  const row = el("div", "row");
+  const folder = el("button", "", "A folder…");
+  folder.title = "A Nova Files folder (EV Nova's, or a TC's), or the folder holding one";
+  folder.onclick = async () => {
+    if (await pickBaseFolder()) after();
+  };
+  const zip = el("button", "", "A TC's zip…");
+  zip.onclick = async () => {
+    if (await pickBaseZip()) after();
+  };
+  const none = el("button", base ? "" : "on", "None");
+  none.title = "Build on nothing: IDs only stay clear of this plug-in's own";
+  none.onclick = async () => {
+    await clearBase();
+    after();
+  };
+  row.append(folder, zip, none);
+  box.append(row);
+  return box;
+}
+
+function openBaser() {
+  const f = $("bform");
+  f.textContent = "";
+  f.append(el("div", "dim", "The game plug-ins build on: EV Nova's Nova Files, or a TC's (EV Override for Nova, EV Classic for Nova, or another). New plug-ins are for its game, free IDs stay clear of its own, and new records can start from its."));
+  f.append(baseChooser(() => {
+    openBaser();
+    if (doc !== null && !summary.resources) showFirst();
+  }));
+  if (!$("baser").open) $("baser").showModal();
+}
+
+// --- New… ---
+
+const mk = { tc: false, name: "", author: store("evedit.author", ""), ext: "" };
+
+function formRow(label, ...parts) {
+  const r = el("div", "row");
+  r.append(el("label", "", label), ...parts);
+  return r;
+}
+
+function textBox(value, placeholder, set) {
+  const i = input("text", "text");
+  i.value = value || "";
+  i.placeholder = placeholder || "";
+  i.spellcheck = false;
+  i.oninput = () => set(i.value);
+  return i;
+}
+
+function initials(name) {
+  const words = name.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w.toLowerCase());
+  if (!words.length) return "tc";
+  return words.length === 1 ? words[0].slice(0, 4) : words.map((w) => w[0]).join("");
+}
+
+function showMaker() {
+  const f = $("mform");
+  f.textContent = "";
+  f.append(formRow("Make", seg([[false, "A plug-in"], [true, "A total conversion"]], mk.tc, (v) => {
+    mk.tc = v;
+    showMaker();
+  })));
+  const name = textBox(mk.name, mk.tc ? "Frozen Heart" : "Rebel Ships", (v) => {
+    mk.name = v;
+    note();
+  });
+  f.append(formRow("Name", name));
+  f.append(formRow("Author", textBox(mk.author, "you", (v) => (mk.author = v))));
+  f.append(formRow("Base game", el("span", base ? "" : "dim", base ? `${base.game} — ${short(base.path)}` : "none")));
+  f.append(baseChooser(showMaker));
+  if (mk.tc) {
+    f.append(formRow("Extension", textBox(mk.ext, initials(mk.name || "TC"), (v) => (mk.ext = v.replace(/^\./, "")))));
+    f.append(hint("The extension its plug-ins use, written in its tc.json."));
+  }
+  const note = () => {
+    const game = base ? base.game : "EV Nova";
+    $("mnote").textContent = mk.tc
+      ? base
+        ? `A game of its own: a zip with its own Nova Files, starting as a copy of ${base.game}'s ${base.files.length} files to change.`
+        : "A game of its own: a zip with its own Nova Files, starting with one empty data file."
+      : `A plug-in for ${game}: an .${base && base.extension ? base.extension : "evn"} with one empty .rez.` + (base ? ` IDs you add stay clear of ${game}'s own.` : "");
+    $("mgo").disabled = !mk.name.trim();
+  };
+  note();
+  setTimeout(() => name.focus(), 0);
+}
+
+function openMaker() {
+  mk.name = "";
+  showMaker();
+  $("maker").showModal();
+}
+
+async function make() {
+  if (!mk.name.trim()) return;
+  if (doc !== null && summary.dirty) {
+    const ok = await dialog.ask(`Start a new one without saving the changes to ${summary.name}?`, { title: "Unsaved changes", kind: "warning" });
+    if (!ok) return;
+  }
+  const ext = mk.tc ? "zip" : (base && base.extension) || "evn";
+  const path = await dialog.save({ defaultPath: `${mk.name.trim()}.${ext}`, title: mk.tc ? "Where to make the total conversion" : "Where to make the plug-in" });
+  if (!path) return;
+  keep("evedit.author", mk.author);
+  try {
+    status(mk.tc && base ? `Copying ${base.game}'s data…` : "Making it…");
+    const a = await req({ cmd: "new", path, name: mk.name.trim(), author: mk.author || null, tc: mk.tc, extension: mk.tc && mk.ext ? mk.ext : null });
+    $("maker").close();
+    await adopt(a);
+    status(`Made ${summary.name}` + (summary.plugin ? `, ${summary.plugin.tc ? "a total conversion" : "a plug-in for " + summary.plugin.game}` : ""), "ok");
+  } catch (e) {
+    fail(e);
+  }
+}
+
+// --- Add… ---
+
+const ad = { type: "shïp", id: null, name: "", like: null, free: null, range: null };
+
+async function freeFor(type, from) {
+  const a = await req({ cmd: "free_ids", doc, type, count: 1, from: from ?? null });
+  return { id: a.ids[0] ?? null, range: a.range };
+}
+
+async function openAdder(type) {
+  if (doc === null || summary.layout !== "EV Nova") return;
+  ad.type = type || (resource && NEW_TYPES.includes(resource.type) ? resource.type : "shïp");
+  ad.id = null;
+  ad.name = "";
+  ad.like = null;
+  await showAdder();
+  $("adder").showModal();
+}
+
+async function showAdder() {
+  try {
+    Object.assign(ad, await freeFor(ad.type).then((f) => ({ free: f.id, range: f.range })));
+  } catch (e) {
+    return fail(e);
+  }
+  const f = $("aform");
+  f.textContent = "";
+  const sel = document.createElement("select");
+  for (const t of NEW_TYPES) {
+    const o = document.createElement("option");
+    o.value = t;
+    o.textContent = `${t} — ${NOUN[t]}`;
+    o.selected = t === ad.type;
+    sel.append(o);
+  }
+  sel.onchange = () => {
+    ad.type = sel.value;
+    ad.id = null;
+    ad.like = null;
+    showAdder();
+  };
+  f.append(formRow("Type", sel));
+  const idBox = input("number");
+  idBox.placeholder = ad.free === null ? "none free" : String(ad.free);
+  if (ad.id !== null) idBox.value = ad.id;
+  idBox.onchange = () => {
+    ad.id = idBox.value === "" ? null : Number(idBox.value);
+    note();
+  };
+  f.append(formRow("ID", idBox, el("span", "dim", ad.range ? `${ad.range[0]} to ${ad.range[1]}` : "")));
+  f.append(hint(ad.free === null ? "No free IDs left in this type's range." : `${ad.free} is the first free ${base ? `here and in ${base.game}` : "here (pick a base game to stay clear of its IDs too)"}, with what Nova ties to it free too.`));
+  f.append(formRow("Name", textBox(ad.name, `New ${NOUN[ad.type]}`, (v) => (ad.name = v))));
+  const likeBox = input("number");
+  likeBox.placeholder = "blank";
+  if (ad.like !== null) likeBox.value = ad.like;
+  likeBox.onchange = () => {
+    ad.like = likeBox.value === "" ? null : Number(likeBox.value);
+    note();
+  };
+  f.append(formRow("Start from", likeBox, el("span", "dim", "an ID, or blank")));
+  const tied = (TIED[ad.type] || []).map(([t, , what]) => `its ${what} (${t})`);
+  f.append(hint(`Blank: each field at its default, IDs naming nothing. Or the ID of a ${NOUN[ad.type]} in this plug-in${base ? ` or in ${base.game}` : ""} to start from` + (tied.length ? `, with ${tied.join(", ")}.` : ".")));
+  const note = () => {
+    const id = ad.id ?? ad.free;
+    $("anote").textContent = id === null ? "" : `${ad.type} ${id}` + (ad.like !== null ? `, like ${ad.like}` : ", blank");
+    $("ago").disabled = id === null;
+  };
+  note();
+}
+
+async function addIt() {
+  try {
+    const a = await req({ cmd: "add", doc, type: ad.type, id: ad.id, name: ad.name.trim() || null, like: ad.like });
+    $("adder").close();
+    await afterAdd(a);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+async function afterAdd(a) {
+  await refreshSummary();
+  showState(a.state);
+  await select(a.added.at.part, a.added.at.index);
+  const extra = a.added.resources.length > 1 ? ` with ${a.added.resources.slice(1).join(", ")}` : "";
+  status(`Added ${a.added.resources[0]}${extra}` + (a.added.notes ? `. ${a.added.notes.join(". ")}` : ""), "ok");
+}
+
+async function duplicate() {
+  if (!resource) return;
+  try {
+    await afterAdd(await req({ cmd: "add", doc, type: resource.type, like: resource.id }));
+  } catch (e) {
+    fail(e);
+  }
+}
+
+// --- Renumber… and Delete ---
+
+async function renumber() {
+  if (!resource || $("rid").querySelector("input")) return;
+  const r = resource;
+  let suggest = null;
+  try {
+    suggest = (await freeFor(r.type, r.id + 1)).id;
+  } catch (e) {
+    // no suggestion
+  }
+  const box = input("number");
+  box.value = r.id;
+  if (suggest !== null) box.placeholder = String(suggest);
+  box.title = `The new ID${suggest !== null ? ` (${suggest} is free)` : ""}. Enter to change it; Esc to leave it.`;
+  $("rid").textContent = "";
+  $("rid").append(box);
+  box.select();
+  const done = () => ($("rid").textContent = r.id);
+  box.onkeydown = async (e) => {
+    if (e.key === "Escape") return done();
+    if (e.key !== "Enter") return;
+    const to = box.value === "" ? suggest : Number(box.value);
+    if (to === null || to === r.id) return done();
+    try {
+      const a = await req({ cmd: "renumber", doc, part: r.part, index: r.index, to });
+      await refreshSummary();
+      showState(a.state);
+      await select(r.part, r.index, true);
+      const n = a.renumbered;
+      status(`${n.moved.join(", ")}` + (n.fixed.length ? `; ${n.fixed.length} field${n.fixed.length === 1 ? "" : "s"} naming them changed` : "") + (n.notes ? `. ${n.notes.join(". ")}` : ""), "ok");
+    } catch (err) {
+      done();
+      fail(err);
+    }
+  };
+  box.onblur = () => setTimeout(() => $("rid").querySelector("input") === box && done(), 150);
+}
+
+async function deleteIt() {
+  if (!resource) return;
+  const r = resource;
+  const tied = tiedHere(r.type, r.id);
+  const ok = await dialog.ask(
+    `Delete ${r.type} ${r.id}${r.name ? ` "${r.name}"` : ""}` + (tied.length ? `, with ${tied.join(", ")}?` : "?") + " Undo brings it back.",
+    { title: "Delete", kind: "warning", okLabel: "Delete", cancelLabel: "Keep it" },
+  );
+  if (!ok) return;
+  try {
+    const a = await req({ cmd: "delete", doc, part: r.part, index: r.index, linked: true });
+    await refreshSummary();
+    showState(a.state);
+    await showFirst();
+    const named = a.deleted.named_by;
+    status(`Deleted ${a.deleted.removed.join(", ")}` + (named.length ? `; ${named.length} field${named.length === 1 ? "" : "s"} still name${named.length === 1 ? "s" : ""} it` : ""), named.length ? "" : "ok");
+    if (named.length) {
+      const lines = named.slice(0, 14).map((n) => `${n.type} ${n.id}${n.name ? ` "${n.name}"` : ""}: ${n.field} (${n.names})`);
+      if (named.length > 14) lines.push(`and ${named.length - 14} more`);
+      await dialog.message(lines.join("\n"), { title: "Still named here", kind: "info" });
+    }
+  } catch (e) {
+    fail(e);
+  }
+}
+
+$("newplug").onclick = openMaker;
+$("new2").onclick = openMaker;
+$("mgo").onclick = make;
+$("mclose").onclick = () => $("maker").close();
+$("addres").onclick = () => openAdder();
+$("ago").onclick = addIt;
+$("aclose").onclick = () => $("adder").close();
+$("basebtn").onclick = openBaser;
+$("bclose").onclick = () => $("baser").close();
+$("rdup").onclick = duplicate;
+$("rrenum").onclick = renumber;
+$("rdel").onclick = deleteIt;
+$("rid").ondblclick = () => !$("rrenum").disabled && renumber();
+showBase();
+
 // --- theme -------------------------------------------------------------------------------------
 // Auto follows the system; Dark is black, Light is white. Remembered on this computer.
 
@@ -1107,6 +1541,9 @@ document.addEventListener("keydown", (e) => {
   if (k === "o") {
     e.preventDefault();
     pickAndOpen();
+  } else if (k === "n") {
+    e.preventDefault();
+    openMaker();
   } else if (k === "s") {
     e.preventDefault();
     e.shiftKey ? saveAs() : save();
@@ -1129,18 +1566,42 @@ window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (event) => {
   }
 });
 
-// A plug-in dropped on the window opens; a PNG starts Spin Art with it.
+// A plug-in dropped on the window opens; a PNG starts Spin Art with it. What doesn't open as a
+// plug-in but is a game's data (a Nova Files folder, a TC's folder or zip) becomes the base game.
+async function dropped(p) {
+  if (isPicture(p)) return spinPicture(p);
+  let a;
+  try {
+    a = await req({ cmd: "open", path: p });
+  } catch (e) {
+    try {
+      return await useBase(p);
+    } catch (notData) {
+      return fail(e);
+    }
+  }
+  return adoptOrAsk(a);
+}
+
+async function adoptOrAsk(a) {
+  if (doc !== null && summary.dirty) {
+    const ok = await dialog.ask(`Open another plug-in without saving the changes to ${summary.name}?`, { title: "Unsaved changes", kind: "warning" });
+    if (!ok) return req({ cmd: "close", doc: a.doc, force: true }).catch(() => {});
+  }
+  await adopt(a);
+  status(`Opened ${summary.name}: ${summary.resources} resources in ${summary.types.length} types`);
+  autoBase();
+}
+
 window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
   if (e.payload.type !== "drop" || !e.payload.paths.length) return;
-  const p = e.payload.paths[0];
-  if (isPicture(p)) spinPicture(p);
-  else openPath(p);
+  dropped(e.payload.paths[0]);
 });
 
-// Files EV Edit was opened with: a plug-in, and perhaps a PNG to spin into it.
+// Files EV Edit was opened with: a game's data to build on, a plug-in, and perhaps a PNG to spin
+// into it.
 invoke("initial_files").then(async (files) => {
-  const plug = files.find((f) => !isPicture(f));
+  for (const f of files.filter((f) => !isPicture(f))) await dropped(f);
   const pic = files.find(isPicture);
-  if (plug) await openPath(plug);
   if (pic) spinPicture(pic);
 });
