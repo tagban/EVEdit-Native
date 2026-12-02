@@ -405,15 +405,16 @@ impl Document {
     }
 
     /// A change that makes `kind id` hold `data` (and `name` if it's new): its data replaced if
-    /// it's there, else it's added to the first part.
-    fn put(&self, kind: &str, id: i16, name: &str, data: Vec<u8>, changes: &mut Vec<Change>, made: &mut Vec<String>) -> Result<(), String> {
+    /// it's there, else it's added to `part`.
+    #[allow(clippy::too_many_arguments)]
+    fn put(&self, part: usize, kind: &str, id: i16, name: &str, data: Vec<u8>, changes: &mut Vec<Change>, made: &mut Vec<String>) -> Result<(), String> {
         match self.ty_id(kind, id) {
             Some(at) => changes.push(Change::Data { at, before: self.res(at)?.data.clone(), after: data }),
             None => {
                 let t = OsType::parse(kind).ok_or("bad type")?;
                 let mut r = Resource::new(t, id, "", data);
                 r.name = evfiles::macroman::encode(name).unwrap_or_default();
-                changes.push(Change::Add { part: 0, res: r });
+                changes.push(Change::Add { part, res: r });
             }
         }
         made.push(format!("{kind} {id}"));
@@ -447,6 +448,11 @@ impl Document {
         let mut changes = Vec::new();
         let mut made = Vec::new();
         let mut notes = Vec::new();
+        // new resources go beside the ship (or the spïn) they're for
+        let home = match target {
+            Target::Ship(id) => self.home_part(&[(if nova { "shän" } else { "spïn" }, id), ("shïp", id)]),
+            Target::Spin(id) => self.home_part(&[("spïn", id)]),
+        };
         let spin_rec = |s: i16, m: i16| {
             let mut d = Vec::with_capacity(12);
             for v in [s, m, size as i16, size as i16, columns as i16, rows as i16] {
@@ -456,7 +462,7 @@ impl Document {
         };
         if nova {
             let data = sprite::encode("rlëD", &f)?;
-            self.put("rlëD", sprite, "Spun", data, &mut changes, &mut made)?;
+            self.put(home, "rlëD", sprite, "Spun", data, &mut changes, &mut made)?;
             match target {
                 Target::Ship(id) => {
                     let mut d = match self.ty_id("shän", id) {
@@ -485,23 +491,23 @@ impl Document {
                             notes.push(format!("shän {id} still uses rlëD {v} for its {layer}, drawn for the old art: spin new art for it, or set it to -1"));
                         }
                     }
-                    self.put("shän", id, "", d, &mut changes, &mut made)?;
+                    self.put(home, "shän", id, "", d, &mut changes, &mut made)?;
                 }
                 Target::Spin(id) => {
-                    self.put("spïn", id, "", spin_rec(sprite, -1), &mut changes, &mut made)?;
+                    self.put(home, "spïn", id, "", spin_rec(sprite, -1), &mut changes, &mut made)?;
                 }
             }
         } else {
             let m = mask.unwrap_or(sprite.checked_add(1).ok_or("the sprite's ID leaves no room for its mask")?);
-            self.put("PICT", sprite, "Sprites", pict8(&sheet), &mut changes, &mut made)?;
-            self.put("PICT", m, "Masks", pict_mask(&sheet), &mut changes, &mut made)?;
+            self.put(home, "PICT", sprite, "Sprites", pict8(&sheet), &mut changes, &mut made)?;
+            self.put(home, "PICT", m, "Masks", pict_mask(&sheet), &mut changes, &mut made)?;
             let id = match target {
                 Target::Ship(id) if !(128..=191).contains(&id) => {
                     return Err(format!("{} ships are 128 to 191, and so are their spïns", self.layout.name()));
                 }
                 Target::Ship(id) | Target::Spin(id) => id,
             };
-            self.put("spïn", id, "", spin_rec(sprite, m), &mut changes, &mut made)?;
+            self.put(home, "spïn", id, "", spin_rec(sprite, m), &mut changes, &mut made)?;
         }
         for c in &changes {
             self.apply(c, true);

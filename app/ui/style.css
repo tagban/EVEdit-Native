@@ -88,6 +88,7 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.4; cursor: default; }
+button.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 input, select, textarea {
   font: inherit;
@@ -111,12 +112,14 @@ input[type=checkbox] { accent-color: var(--accent); }
   border-bottom: 1px solid var(--edge);
 }
 .bar .gap { width: 10px; }
+.bar > button { flex: none; white-space: nowrap; }
 .theme { display: flex; border: 1px solid var(--edge-hi); border-radius: 6px; overflow: hidden; margin-left: 10px; flex: none; }
 .theme button { border: 0; border-radius: 0; padding: 4px 9px; background: transparent; color: var(--dim); }
 .theme button + button { border-left: 1px solid var(--edge-hi); }
 .theme button.on { background: var(--accent); color: var(--accent-text); }
 .file { margin-left: auto; display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 #fname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fmeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dirty { color: var(--accent); }
 
 main { flex: 1; display: flex; min-height: 0; }
@@ -237,3 +240,17 @@ aside {
 .picker .plist .item { padding-left: 14px; }
 .picker .plist .gtitle { padding: 6px 12px 2px; color: var(--dim); font-weight: 600; }
 .picker > label { padding: 8px 12px; border-top: 1px solid var(--edge); }
+
+/* Spin Art: the picture turning on the left, its settings on the right */
+.spinner { width: min(760px, 94vw); }
+.spinner .sbody { display: flex; gap: 16px; padding: 12px; flex-wrap: wrap; overflow: auto; }
+.spinner .sstage { display: flex; flex-direction: column; gap: 6px; align-items: center; width: 260px; }
+.spinner canvas { width: 256px; height: 256px; background: var(--check); border: 1px solid var(--edge); border-radius: 6px; image-rendering: pixelated; }
+.spinner .sform { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 280px; }
+.spinner .sform .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.spinner .sform .row > label { color: var(--soft); min-width: 86px; }
+.spinner .sform input[type=number] { width: 80px; }
+.spinner .sform .hint { display: block; color: var(--dim); font-size: 12px; margin-left: 92px; }
+.spinner .seg button.on { border-color: var(--accent); color: var(--accent); }
+.spinner .sfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.spinner .sfoot .dim { flex: 1; }

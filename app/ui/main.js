@@ -54,6 +54,7 @@ function showState(st) {
   $("undo").disabled = !open || !summary.undo;
   $("redo").disabled = !open || !summary.redo;
   $("copyin").disabled = !open;
+  $("spinart").disabled = !open;
   $("undo").title = summary && summary.undo ? `Undo ${summary.undo} (⌘Z)` : "Nothing to undo";
   $("redo").title = summary && summary.redo ? `Redo ${summary.redo} (⇧⌘Z)` : "Nothing to redo";
   $("dirty").hidden = !open || !summary.dirty;
@@ -807,6 +808,213 @@ $("picker").addEventListener("cancel", () => {
 });
 $("copyin").onclick = copyIn;
 
+// --- the sprite spinner ------------------------------------------------------------------------
+// One picture of a ship from straight above, facing up, turned into the frames the game turns it
+// with and packed the game's way (crates/evedit-core/src/spin.rs): Nova's rlëD and shän, or EV and
+// EV Override's sprite and mask PICTs and spïn.
+
+const NOVA_SQUASH = 0.75;
+const spun = { file: null, into: "ship", id: 128, sprite: 9000, mask: 9001, frames: 36, size: null, squash: NOVA_SQUASH, sheet: null, info: null };
+let spinAnim = null;
+let spinTimer = null;
+
+const isNova = () => summary.layout === "EV Nova";
+const usedIds = (type) => new Set(((summary.types.find((g) => g.type === type) || { resources: [] }).resources).map((r) => r.id));
+
+// The first ID from 9000 up this plug-in leaves free (Nova's own sprites run to 8080: a plug-in's
+// sprite with one of the game's IDs replaces the game's art everywhere it's used), and for EV and
+// EV Override the one after it too, for the mask.
+function freeSprite() {
+  const used = usedIds(isNova() ? "rlëD" : "PICT");
+  let id = 9000;
+  while (used.has(id) || (!isNova() && used.has(id + 1))) id += isNova() ? 1 : 2;
+  return id;
+}
+
+// `file`: a picture to start with (dropped on the window, or opened with EV Edit).
+function openSpinner(file) {
+  if (doc === null) return;
+  if (typeof file === "string") Object.assign(spun, { file, info: null });
+  // the ship shown, or the plug-in's first ship
+  const shown = resource && ["shïp", "shän"].includes(resource.type) ? resource.id : null;
+  const ships = [...usedIds("shïp")].sort((a, b) => a - b);
+  Object.assign(spun, {
+    into: resource && resource.type === "spïn" ? "spin" : "ship",
+    id: resource && resource.type === "spïn" ? resource.id : shown ?? ships[0] ?? 128,
+    sprite: freeSprite(),
+    frames: 36,
+    size: null,
+    squash: isNova() ? NOVA_SQUASH : 1,
+  });
+  spun.mask = spun.sprite + 1;
+  $("stitle").textContent = `Spin Art into ${summary.name}`;
+  showSpinForm();
+  $("spinner").showModal();
+  previewSpin();
+}
+
+function numberBox(value, placeholder, set) {
+  const i = input("number");
+  if (value !== null) i.value = value;
+  if (placeholder) i.placeholder = placeholder;
+  i.onchange = () => {
+    set(i.value === "" ? null : Number(i.value));
+    showSpinForm();
+    previewSpin();
+  };
+  return i;
+}
+
+function spinRow(label, ...parts) {
+  const r = el("div", "row");
+  r.append(el("label", "", label), ...parts);
+  return r;
+}
+
+function showSpinForm() {
+  const f = $("sform");
+  f.textContent = "";
+  const nova = isNova();
+  const again = () => {
+    showSpinForm();
+    previewSpin();
+  };
+
+  const pick = el("button", "", spun.file ? "Another picture…" : "Pick a picture…");
+  pick.onclick = async () => {
+    const path = await dialog.open({ multiple: false, directory: false, title: "A ship from straight above, facing up", filters: [{ name: "PNG", extensions: ["png"] }] });
+    if (!path) return;
+    spun.file = path;
+    spun.size = null;
+    again();
+  };
+  f.append(spinRow("Picture", pick, el("span", "dim", spun.file ? spun.file.split(/[\\/]/).pop() : "")));
+  f.append(hint("A ship from straight above, facing up, on a clear or plain background. It keeps its own size unless it's too big for the frame."));
+
+  const into = seg(
+    [["ship", "A ship"], ["spin", "Another object (spïn)"]],
+    spun.into,
+    (v) => {
+      spun.into = v;
+      again();
+    },
+  );
+  f.append(spinRow("Into", into));
+  const label = spun.into === "ship" ? "Ship ID" : "spïn ID";
+  f.append(spinRow(label, numberBox(spun.id, "", (v) => (spun.id = v ?? 128))));
+  if (spun.into === "ship") {
+    const has = usedIds("shïp").has(spun.id);
+    f.append(hint(nova ? `Its shän ${spun.id} gets the frames${usedIds("shän").has(spun.id) ? ", keeping its other layers" : " (made new)"}.${has ? "" : " No shïp " + spun.id + " here yet."}` : `EV and EV Override ships are 128 to 191; spïn ${spun.id} gets the frames.${has ? "" : " No shïp " + spun.id + " here yet."}`));
+  }
+
+  f.append(spinRow(nova ? "rlëD ID" : "Sprite PICT", numberBox(spun.sprite, "", (v) => {
+    spun.sprite = v ?? freeSprite();
+    spun.mask = spun.sprite + 1;
+  })));
+  if (!nova) f.append(spinRow("Mask PICT", numberBox(spun.mask, "", (v) => (spun.mask = v ?? spun.sprite + 1))));
+  const clash = (nova ? usedIds("rlëD") : usedIds("PICT")).has(spun.sprite);
+  f.append(hint(clash ? `This plug-in already has ${nova ? "rlëD" : "PICT"} ${spun.sprite}: spinning replaces it (Undo brings it back).` : "IDs from 9000 up stay clear of the game's own art."));
+
+  if (nova) {
+    f.append(spinRow("Frames", seg([[36, "36"], [64, "64"]], spun.frames, (v) => {
+      spun.frames = v;
+      again();
+    })));
+  } else {
+    f.append(spinRow("Frames", el("span", "dim", "36, a 6 × 6 grid, as every EV and EV Override ship")));
+  }
+  const fitted = spun.info ? spun.info.size : null;
+  f.append(spinRow("Frame size", numberBox(spun.size, fitted ? `${fitted}` : "auto", (v) => (spun.size = v)), el("span", "dim", spun.size ? "pixels" : "pixels: what the picture needs")));
+  if (!nova) f.append(hint("A multiple of 8, as the Bibles ask."));
+  f.append(spinRow("Camera", seg([[NOVA_SQUASH, "Nova's, tilted"], [1, "Straight above"]], spun.squash, (v) => {
+    spun.squash = v;
+    again();
+  })));
+  f.append(hint(nova ? "Nova's ships look shorter facing up than sideways; tilted matches them." : "EV and EV Override ships are seen from straight above."));
+}
+
+function previewSpin() {
+  clearTimeout(spinTimer);
+  $("sgo").disabled = !spun.file;
+  if (!spun.file) return;
+  spinTimer = setTimeout(async () => {
+    try {
+      const a = await req({ cmd: "spin", preview: true, file: spun.file, frames: spun.frames, size: spun.size ?? undefined, squash: spun.squash, game: summary.layout });
+      spun.sheet = await loadImage(a.png);
+      const first = !spun.info || spun.info.size !== a.size;
+      spun.info = a;
+      $("sinfo").textContent = `${a.frames} frames of ${a.size} × ${a.size}`;
+      $("snote").textContent = "";
+      if (first && spun.size === null) showSpinForm();
+      playSpin();
+    } catch (e) {
+      spun.info = null;
+      $("sinfo").textContent = "";
+      $("snote").textContent = String(e.message || e);
+    }
+  }, 120);
+}
+
+function playSpin() {
+  clearInterval(spinAnim);
+  const c = $("scanvas");
+  const { frames, size } = spun.info;
+  const cols = Math.max(1, Math.round(spun.sheet.width / size));
+  c.width = size;
+  c.height = size;
+  let k = 0;
+  const draw = () => {
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(spun.sheet, (k % cols) * size, Math.floor(k / cols) * size, size, size, 0, 0, size, size);
+    k = (k + 1) % frames;
+  };
+  draw();
+  spinAnim = setInterval(draw, 1000 / 15);
+}
+
+async function doSpin() {
+  try {
+    const r = { cmd: "spin", doc, file: spun.file, sprite: spun.sprite, frames: spun.frames, size: spun.size ?? undefined, squash: spun.squash };
+    r[spun.into] = spun.id;
+    if (!isNova()) r.mask = spun.mask;
+    const a = await req(r);
+    closeSpinner();
+    await refreshSummary();
+    showState(a.state);
+    // show what names the frames: Nova's shän, or the spïn
+    const type = spun.into === "ship" && isNova() ? "shän" : "spïn";
+    const got = (summary.types.find((g) => g.type === type) || { resources: [] }).resources.filter((x) => x.id === spun.id).pop();
+    if (got) await select(got.part, got.index);
+    status(`Spun into ${a.spun.resources.join(", ")}: ${a.spun.frames} frames of ${a.spun.size} × ${a.spun.size}. Undo takes it all back.`, "ok");
+    if (a.spun.notes && a.spun.notes.length) await dialog.message(a.spun.notes.join("\n\n"), { title: "Spun. Worth a look:", kind: "info" });
+  } catch (e) {
+    $("snote").textContent = String(e.message || e);
+  }
+}
+
+function closeSpinner() {
+  clearInterval(spinAnim);
+  clearTimeout(spinTimer);
+  if ($("spinner").open) $("spinner").close();
+}
+
+$("spinart").onclick = () => openSpinner();
+
+const isPicture = (p) => /\.png$/i.test(p);
+
+function spinPicture(path) {
+  if (doc === null) return status("Open a plug-in first; then drop the picture on it to spin it in.", "error");
+  openSpinner(path);
+}
+$("sclose").onclick = closeSpinner;
+$("sgo").onclick = doSpin;
+$("spinner").addEventListener("close", () => {
+  clearInterval(spinAnim);
+  clearTimeout(spinTimer);
+});
+
 // --- theme -------------------------------------------------------------------------------------
 // Auto follows the system; Dark is black, Light is white. Remembered on this computer.
 
@@ -879,8 +1087,18 @@ window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (event) => {
   }
 });
 
+// A plug-in dropped on the window opens; a PNG starts Spin Art with it.
 window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
-  if (e.payload.type === "drop" && e.payload.paths.length) openPath(e.payload.paths[0]);
+  if (e.payload.type !== "drop" || !e.payload.paths.length) return;
+  const p = e.payload.paths[0];
+  if (isPicture(p)) spinPicture(p);
+  else openPath(p);
 });
 
-invoke("initial_files").then((files) => files.length && openPath(files[0]));
+// Files EV Edit was opened with: a plug-in, and perhaps a PNG to spin into it.
+invoke("initial_files").then(async (files) => {
+  const plug = files.find((f) => !isPicture(f));
+  const pic = files.find(isPicture);
+  if (plug) await openPath(plug);
+  if (pic) spinPicture(pic);
+});

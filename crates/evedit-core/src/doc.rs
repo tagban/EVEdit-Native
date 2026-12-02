@@ -371,6 +371,17 @@ impl Document {
         })
     }
 
+    /// The part new resources go in: the part of the first of `near` this file has (a ship's
+    /// sprite goes beside its ship), else the first part that isn't in an "Optional" folder, so
+    /// what's added loads whether or not the player picks the options.
+    pub fn home_part(&self, near: &[(&str, i16)]) -> usize {
+        near.iter()
+            .find_map(|(k, id)| self.find_last(k, *id))
+            .map(|at| at.part)
+            .or_else(|| self.parts.iter().position(|p| !p.name.to_lowercase().split(['/', '\\']).any(|d| d.starts_with("optional"))))
+            .unwrap_or(0)
+    }
+
     /// A resource as its form: its fields from the template, or its bytes.
     pub fn view(&self, at: ResRef) -> Result<ResourceView, String> {
         let r = self.res(at)?;

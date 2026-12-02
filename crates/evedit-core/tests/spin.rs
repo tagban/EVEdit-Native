@@ -139,6 +139,37 @@ fn nova_new_ship_spin_and_64_frames() {
     assert_eq!(graphics::sprite_frames(&rf.get(t("rlëD"), 1200).unwrap().data).unwrap().len(), 36);
 }
 
+#[test]
+fn new_art_goes_beside_its_ship() {
+    // An .evn whose first part is optional: what a ship needs must not land there.
+    let rez_of = |resources: Vec<Resource>| rez::write(&ResourceFile { resources, ..Default::default() });
+    let names = ["Optional/Extra.rez", "Graphics.rez", "Ships.rez"];
+    let plugin = evn::PluginJson {
+        format: evn::FORMAT,
+        name: "Parts".into(),
+        game: "EV Nova".into(),
+        category: "Plugins".into(),
+        files: names.iter().map(|n| n.to_string()).collect(),
+        ..Default::default()
+    };
+    let entries = vec![
+        evn::Entry { path: names[0].into(), data: rez_of(vec![Resource::new(t("STR#"), 128, "Extra", vec![0, 0])]) },
+        evn::Entry { path: names[1].into(), data: rez_of(vec![Resource::new(t("STR#"), 129, "Art", vec![0, 0])]) },
+        evn::Entry { path: names[2].into(), data: rez_of(vec![Resource::new(t("shïp"), 128, "Wedge", vec![0u8; 1860])]) },
+    ];
+    let p = dir().join("parts.evn");
+    std::fs::write(&p, evn::write(&plugin, &entries).unwrap()).unwrap();
+
+    let mut doc = Document::open(&p).unwrap();
+    doc.spin_into(&art(), Target::Ship(128), 9000, None, Turn { size: Some(48), ..Default::default() }).unwrap();
+    assert_eq!(doc.find("rlëD", 9000, None).unwrap().part, 2, "beside the shïp");
+    assert_eq!(doc.find("shän", 128, None).unwrap().part, 2);
+    // a spïn with nothing to stand beside goes in the first part that always loads
+    doc.spin_into(&art(), Target::Spin(3000), 9001, None, Turn { size: Some(24), ..Default::default() }).unwrap();
+    assert_eq!(doc.find("spïn", 3000, None).unwrap().part, 1);
+    assert_eq!(doc.find("rlëD", 9001, None).unwrap().part, 1);
+}
+
 fn override_file(path: &PathBuf) {
     let mut rf = ResourceFile::default();
     rf.resources.push(Resource::new(t("shïp"), 128, "Wedge", vec![0u8; 100]));

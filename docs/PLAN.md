@@ -98,12 +98,18 @@ Done:
   drawn for the old art and the extra-set flags turned off); a `spïn` for anything else. An EV
   or EV Override ship gets the sprite `PICT`, the mask `PICT` and its `spïn`. One undoable step.
   `--preview` only shows the frames.
+- **Spin Art in the window**: pick a picture (or drop a PNG on the window, or open EV Edit with
+  a plug-in and a PNG), watch the frames turn, choose the ship or `spïn`, the sprite's ID
+  (suggested from 9000 up, clear of Nova's own art, which runs to 8080), frames, size and
+  camera, and spin. Notes about old layers come up after.
+- New resources go in the part beside the ship they're for, else the first part that isn't in
+  an "Optional" folder, so they load whether or not a player picks the options. Copy In
+  follows the same rule.
 - Checked on Nova's own ships: the spun frames' areas match the game's (4,142 pixels against
   4,117 for a 128-pixel ship), and facing up, squashing by 0.75 matches Nova's frames best.
 
 Next:
 
-- **Spin Art in the window**: pick a picture, see the frames turn, pick the ship, done.
 - **Sets**: banking frames (three sets) from three pictures, and engine-glow and lights layers
   spun with the ship so they stay lined up.
 - **From a 3D model**: a model (OBJ or glTF) rendered with a light that stays put, as the

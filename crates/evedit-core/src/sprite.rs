@@ -609,7 +609,8 @@ impl Document {
         let mut changes = Vec::new();
         let mut names = Vec::new();
         let mut hd = Vec::new();
-        let part = 0;
+        // beside the same resource here, if this file has it; else a part that always loads
+        let part = self.home_part(&[(kind, id)]);
         for at in &want {
             let r = src.res(*at)?.clone();
             let label = format!("{} {}", r.kind.text(), r.id);

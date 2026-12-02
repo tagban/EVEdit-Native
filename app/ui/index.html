@@ -16,6 +16,7 @@
     <button id="redo" disabled>Redo</button>
     <span class="gap"></span>
     <button id="copyin" disabled title="Copy a ship, weapon or sprite in from another plug-in, with the art it uses">Copy In…</button>
+    <button id="spinart" disabled title="Turn a picture of a ship from above into the frames this plug-in's game turns it with (or drop a PNG on the window)">Spin Art…</button>
     <div class="file">
       <span id="dirty" class="dirty" hidden title="Unsaved changes">●</span>
       <span id="fname">No plug-in open</span>
@@ -66,6 +67,18 @@
     <input id="pfilter" type="search" placeholder="Find a type, ID or name" spellcheck="false">
     <div id="plist" class="plist"></div>
     <label class="dim"><input id="preplace" type="checkbox"> Replace resources this plug-in already has</label>
+  </dialog>
+
+  <dialog id="spinner" class="picker spinner">
+    <div class="phead"><b id="stitle">Spin Art</b><button id="sclose">Close</button></div>
+    <div class="sbody">
+      <div class="sstage">
+        <canvas id="scanvas" width="192" height="192"></canvas>
+        <div id="sinfo" class="dim">Pick a picture to see it turn.</div>
+      </div>
+      <div id="sform" class="sform"></div>
+    </div>
+    <div class="sfoot"><span id="snote" class="dim"></span><button id="sgo" class="primary" disabled>Spin</button></div>
   </dialog>
 
   <footer id="status" class="status"></footer>

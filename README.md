@@ -113,7 +113,8 @@ evedit spin raven.png "My Plug.evn" --ship 128 --sprite 1000 --out "My Plug 2.ev
 ```
 
 The art keeps its own size unless it's too big for the frame. `--preview sheet.png` shows the
-frames without changing anything.
+frames without changing anything. In the window, Spin Art… does the same, with the frames
+turning as you choose; dropping a PNG on the window starts it.
 
 ## HD frames
 
