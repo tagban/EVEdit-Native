@@ -1,5 +1,5 @@
 //! Pictures in place: a planet's landscape, the title screen, the main menu, and a new pilot's
-//! intro (its pictures and the text that scrolls over them). Each comes from a picture fitted to
+//! intro (its pictures and its text). Each comes from a picture fitted to
 //! the one it replaces and is written as a 32-bit PICT, the way the games' own are.
 //!
 //! What the games show, from their data (EV Nova, and EV Override and Escape Velocity as their
@@ -18,7 +18,8 @@
 //!   8200-8202 at 1024×768 with no text; EV's and EV Override's one picture, 8200 at 640×480,
 //!   with dësc 20000's text (empty in both). EVN-Native shows a character's text in a box after
 //!   the pictures.
-//! - **The About screen** scrolls `dësc` 32767's text; Nova's acknowledgements are 32766.
+//! - **The About screen** shows `dësc` 32767's text in its box (EVN-Native shows a plug-in's
+//!   there); Nova's acknowledgements are 32766.
 
 use crate::create::Base;
 use crate::doc::{Change, Document, Step};
@@ -35,7 +36,7 @@ use std::collections::{BTreeSet, HashMap};
 pub const TITLE: i16 = 131;
 pub const MENU: i16 = 8000;
 pub const LOGO: i16 = 8100;
-/// The About screen's text, which scrolls (all three games), and the text after it (Nova's
+/// The About screen's text (all three games), and the text after it (Nova's
 /// acknowledgements; EV's and EV Override's haikus, left empty).
 pub const ABOUT: i16 = 32767;
 pub const THANKS: i16 = 32766;
@@ -256,7 +257,7 @@ pub struct Landscape {
 pub struct StartScreen {
     /// `title` (131), `menu` (8000) and `logo` (8100): each as the game finds it, if it has it.
     pub screens: Vec<Screen>,
-    /// The About screen's scrolling text (32767) and the one after it (32766).
+    /// The About screen's text (32767) and the one after it (32766).
     pub texts: Vec<Text>,
     /// Each starting character's intro.
     pub intros: Vec<Intro>,
@@ -524,7 +525,7 @@ impl Document {
             screens.push(Screen { key, label, id, picture: picture(id) });
         }
         let mut texts = Vec::new();
-        for (key, label, id) in [("about", "About screen (scrolls)", ABOUT), ("thanks", "Acknowledgements", THANKS)] {
+        for (key, label, id) in [("about", "About screen", ABOUT), ("thanks", "Acknowledgements", THANKS)] {
             let (name, text, exists, own) = match self.either("dësc", id, base) {
                 Some((d, own)) => (d.name_text(), self::text("dësc", d, "Description")?, true, own),
                 None => (String::new(), String::new(), false, false),

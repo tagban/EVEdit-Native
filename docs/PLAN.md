@@ -265,12 +265,14 @@ The owner: "allow visual custom changes IE importing a picture for a planetary b
   on top of it), the opening logo (8100), the About screen's text (`dësc` 32767) and the
   acknowledgements (32766), and each starting character's intro: pictures one to four (`chär`
   Picts and Delays) and its text (`Intro Text`), which EVN-Native shows in a box after the
-  pictures. In the window, the bar's Start screen, with previews of the About text scrolling and
-  the intro playing.
+  pictures. In the window, the bar's Start screen, with previews of the About text (rolled up
+  to read through) and the intro playing.
 - Checked in the game (EVN-Native, 2026-12-01): in EV Nova the title, the main menu, intro
   picture 1, the intro text and Port Kane's landscape; in EV Override for Nova the title, the
-  main menu and Earth's landscape; in EV Classic for Nova the title, the main menu and Levo's. Not yet seen in the game: the About
-  screen's text.
+  main menu and Earth's landscape; in EV Classic for Nova the title, the main menu and Levo's.
+  A plug-in's About text shows in Nova's About box. There EVN-Native runs its lines together,
+  Nova's own About text too (the carriage returns don't break lines), and it stays still: an
+  engine matter, told to EVN-Native. Text EV Edit writes keeps the games' carriage returns.
 
 ## Known issues
 

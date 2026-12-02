@@ -31,7 +31,7 @@ pick IDs it doesn't use, and add can start from its records (like). Renumber rat
 an ID by hand: it fixes every field that names the resource.
 Pictures go in place with landscape (a planet's), set_picture (the title 131, main menu 8000,
 any PICT), intro_picture/intro_text (a new pilot's intro) and set_text (the About screen's
-scrolling text, 32767); pictures are fitted to the ones they replace. start_screen shows what the
+text, 32767); pictures are fitted to the ones they replace. start_screen shows what the
 game starts with.";
 
 fn s(text: &str) -> Value {
@@ -138,7 +138,7 @@ fn tools() -> Vec<Value> {
             schema(with(doc_only(), &[("id", i("The PICT's ID: 131 title, 8000 main menu, 8100 opening logo")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default: fill, cropping evenly), contain (inside, on black), stretch, or keep"))]), &["id"]), false),
         ("landscape", "A planet's landscape: the picture it shows when you land (its Custom Landscape, else PICT 10000 + its Type, which planets drawn alike share) and which other planets show it. With a picture, the planet gets its own landscape, fitted to the old one's size; the others keep theirs. An undoable step.",
             schema(with(doc_only(), &[("id", i("The planet's (spöb's) ID")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default), contain, stretch or keep"))]), &["id"]), false),
-        ("start_screen", "What the game starts with: the title, main menu and opening logo pictures, the About screen's scrolling text, and each starting character's intro: its pictures (up to four, with how long each shows) and its text.",
+        ("start_screen", "What the game starts with: the title, main menu and opening logo pictures, the About screen's text, and each starting character's intro: its pictures (up to four, with how long each shows) and its text.",
             schema(doc_only(), &[]), true),
         ("intro_picture", "Puts a picture in a starting character's intro, at slot 1 to 4, fitted to the intro's others. An undoable step.",
             schema(with(doc_only(), &[("id", i("The chär's ID")), ("slot", i("1 to 4")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default), contain, stretch or keep")), ("delay", i("How long it shows"))]), &["id", "slot"]), false),

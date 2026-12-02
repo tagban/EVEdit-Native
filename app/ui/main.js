@@ -1104,7 +1104,7 @@ $("spinner").addEventListener("close", () => {
 
 // --- pictures in place: landscapes and the start screen ---------------------------------------
 // crates/evedit-core/src/picture.rs. A planet's landscape, the title, the main menu, the About
-// screen's scrolling text and a new pilot's intro, each shown as the game will show it. A picture
+// screen's text and a new pilot's intro, each shown as the game will show it. A picture
 // (PNG or JPEG) is fitted to the one it replaces: Fill crops evenly, Fit puts it on black,
 // Stretch stretches.
 
@@ -1219,7 +1219,7 @@ async function showStart() {
   showTree();
   $("startbtn").classList.add("on");
   box.append(el("h2", "", "Start screen"));
-  const lead = el("p", "dim lead", "What the game shows before you fly: the title while it loads, the main menu, the About screen's scrolling text, and a new pilot's intro. Each picture is made the size of the one it replaces.");
+  const lead = el("p", "dim lead", "What the game shows before you fly: the title while it loads, the main menu, the About screen's text, and a new pilot's intro. Each picture is made the size of the one it replaces.");
   box.append(lead);
   if (!isNova()) {
     box.append(el("p", "notes", "Pictures go in place in plug-ins in Nova's layout: Save As .evn first."));
@@ -1305,7 +1305,7 @@ function textBlock(t) {
   const where = t.exists ? `dësc ${t.id}${t.name ? ` “${t.name}”` : ""} · ${t.own ? "this plug-in's" : base ? `${base.game}'s` : "the game's"}` : `dësc ${t.id} · none yet: setting it makes one`;
   const ed = textEditor(
     t.text,
-    t.key === "about" ? "The text the About screen scrolls" : "Text",
+    t.key === "about" ? "The About screen's text" : "Text",
     async (text) => {
       try {
         const a = await req({ cmd: "set_text", doc, id: t.id, text });
@@ -1371,7 +1371,7 @@ async function importIntro(id, slot) {
   }
 }
 
-// --- previews: the About screen's scroll, and a new pilot's intro ---
+// --- previews: the About text rolling, and a new pilot's intro ---
 let previewTimer = null;
 
 function openPreview(title, note) {
@@ -1400,7 +1400,7 @@ function scrollText(stage, text) {
 }
 
 function previewText(label, text) {
-  const stage = openPreview(label, "The text rising as the About screen scrolls it; the game's own font and box differ.");
+  const stage = openPreview(label, "The text rolling up, to read it through; the game shows it in its About box, in its own font.");
   scrollText(stage, text);
 }
 

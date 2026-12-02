@@ -166,8 +166,8 @@ pictures it replaces.
 - **The start screen** (the bar's Start screen): the title shown while the game loads (`PICT`
   131), the main menu (8000) and the opening logo (8100); the About screen's text (`dësc` 32767)
   and the acknowledgements (32766); and each starting character's intro, its pictures one to four
-  and its text, shown in a box after them. Preview shows the About text scrolling and the intro
-  as it plays.
+  and its text, shown in a box after them. Preview rolls the About text up to read it through,
+  and plays the intro.
 
 ```json
 {"cmd": "landscape", "id": 137, "file": "dock.jpg"}
