@@ -25,7 +25,10 @@ Every change is an undoable step. Don't save unless the person asks you to: they
 file is written. There is no publishing from here.
 Sprites (rlëD, rlë8, PICT) come back as PNG sheets: frames left to right, then the next row.
 To change one, send a sheet laid out the same way to set_sprite. HD frames (make_hd, set_hd) are
-kept in .evn plug-ins only.";
+kept in .evn plug-ins only.
+To build on a game, set its data with base first: new plug-ins are for its game, free_ids and add
+pick IDs it doesn't use, and add can start from its records (like). Renumber rather than change
+an ID by hand: it fixes every field that names the resource.";
 
 fn s(text: &str) -> Value {
     json!({ "type": "string", "description": text })
@@ -111,6 +114,20 @@ fn tools() -> Vec<Value> {
             schema(with(doc_only(), &[picture()[0].clone(), picture()[1].clone(), ("ship", i("The ship's ID: its shän (Nova) or spïn (EV, EV Override, 128-191) gets the frames")), ("spin", i("Or a spïn's ID, for a weapon or other object")), ("sprite", i("The ID for the frames' resource (rlëD, or PICT in EV and EV Override)")), ("mask", i("EV and EV Override: the mask PICT's ID (default: sprite + 1)")), ("frames", i("Frames a turn: 36 (default) or 64 (Nova's big ships)")), ("size", i("A frame's side in pixels, a multiple of 8 for EV and EV Override (default: what the art needs at its own size, up to 128; bigger art is made smaller to fit)")), ("squash", n("How much shorter a ship facing up looks than facing sideways: Nova's camera is tilted (0.75, its default), EV and EV Override look straight down (1). Give art drawn straight from above")), ("preview", b("Only show the frames; change nothing")), ("game", s("With preview: nova (default), override or ev, for the squash"))]), &[]), false),
         ("copy_from", "Copies a resource in from another plug-in file with the art it uses (a ship brings its shän and sprites, a weapon its spïn, sprite and sound) and their HD frames. Credits the source in an .evn's credits.json. An undoable step.",
             schema(with(doc_only(), &[("path", s("The other plug-in's path")), ("type", s("Its resource type")), ("id", i("Its resource ID")), ("replace", b("Replace resources this plug-in already has"))]), &["path", "type", "id"]), false),
+        ("base", "Sets the game plug-ins build on: a Nova Files folder, or a TC's folder or zip (EV Override for Nova, EV Classic for Nova, or another). New plug-ins are for its game, free IDs avoid its own, and add can start from its records. Without path, says which is in use.",
+            schema(with(Map::new(), &[("path", s("The game's Nova Files folder, or a TC's folder or zip")), ("clear", b("Stop using one"))]), &[]), true),
+        ("new", "Makes a new, empty plug-in for the base's game (an .evn with one .rez and its plugin.json) and opens it. With tc, a total conversion instead: a game of its own, a zip with its Nova Files, tc.json and plugin.json, starting as a copy of the base's data to change. Only when the person asks for a new file.",
+            schema(with(Map::new(), &[("path", s("Where to make it: .evn for EV Nova, .evo for EV Override, .ev for Escape Velocity, a TC's own extension, or .zip for a TC")), ("name", s("The plug-in's name")), ("author", s("Who made it")), ("game", s("The game it's for, if not the base's")), ("tc", b("A total conversion: a game of its own")), ("extension", s("A TC's extension for its plug-ins (default: its name's initials)"))]), &["path", "name"]), false),
+        ("free_ids", "IDs of a type free in this plug-in and in the base game, in the range the type can use (gövt 128-383, shïp 128-895...), with the resources tied to each by numbering (a ship's shän, pictures and descriptions) free too.",
+            schema(with(doc_only(), &[("type", s("The resource type")), ("count", i("How many (default 1)")), ("from", i("Start here"))]), &["type"]), true),
+        ("add", "Adds a new record: its type's size, each field at its default (ID fields naming nothing, -1; numbers with a None option at it; the rest 0), or a copy of like (this plug-in's, else the base's) with the resources tied to it by numbering. At id, or the first free one. An undoable step.",
+            schema(with(doc_only(), &[("type", s("The resource type")), ("id", i("Its ID (default: the first free)")), ("name", s("Its name")), ("like", i("The ID of one to start from"))]), &["type"]), false),
+        ("delete", "Deletes a resource, and (unless linked is false) those tied to it by numbering: a ship's shän, pictures and descriptions. Answers which fields in this plug-in still name what's gone. An undoable step.",
+            schema(with(res(), &[("linked", b("Also those tied to it (default true)"))]), &["type", "id"]), false),
+        ("renumber", "Gives a resource another ID, moves those tied to it by numbering with it (unless linked is false), and changes every field in this plug-in that names them, in the way each names it (a mission's Govt Stellars 10000 for gövt 128 becomes 10012 for gövt 140). Nothing changes if a field can't name the new ID. An undoable step.",
+            schema(with(res(), &[("to", i("The new ID")), ("linked", b("Move those tied to it too (default true)"))]), &["type", "id", "to"]), false),
+        ("references", "Every field in this plug-in that names a resource: which record, which field.",
+            schema(res(), &["type", "id"]), true),
     ];
     debug_assert!(list.iter().all(|(name, ..)| COMMANDS.iter().any(|(c, _)| c == name)));
     list.into_iter()
@@ -119,7 +136,7 @@ fn tools() -> Vec<Value> {
                 "name": name,
                 "description": about,
                 "inputSchema": schema,
-                "annotations": { "readOnlyHint": read_only, "destructiveHint": matches!(name, "save" | "save_as"), "openWorldHint": false },
+                "annotations": { "readOnlyHint": read_only, "destructiveHint": matches!(name, "save" | "save_as" | "new"), "openWorldHint": false },
             })
         })
         .collect()

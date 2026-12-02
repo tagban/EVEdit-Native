@@ -43,7 +43,7 @@ pub struct Converted {
 }
 
 /// A name that's safe as a path in the zip and as a file on any system.
-fn clean(name: &str) -> String {
+pub(crate) fn clean(name: &str) -> String {
     let s: String = name
         .chars()
         .map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { '-' } else { c })

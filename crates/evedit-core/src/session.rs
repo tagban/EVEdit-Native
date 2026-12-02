@@ -34,6 +34,13 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("remove_hd", "doc, resource, scale: removes HD frames; an undoable step"),
     ("spin", "png (base64) or file, ship or spin (the ID), sprite (its frames' ID), mask?, frames? (36), size? (what the art needs, up to 128), squash? (Nova 0.75, else 1), preview? (with game?: nova, override or ev): top-down art turned into a ship's frames, packed the way this plug-in's game reads them; preview only shows them; an undoable step"),
     ("copy_from", "doc, path, type, id, replace?: a resource from another plug-in, with the art it uses and its HD frames; credited in an .evn; an undoable step"),
+    ("base", "path? (a Nova Files folder, or a TC's folder or zip), clear?: the game plug-ins build on, for new plug-ins and free IDs; without path, the one in use"),
+    ("new", "path, name, author?, game?, tc?, extension?: makes a new plug-in (an .evn for the base's game, with one empty .rez) and opens it; with tc, a total conversion of its own instead (a zip with Nova Files and tc.json), starting from the base's data when there is one"),
+    ("free_ids", "doc, type, count? (1), from?: IDs free in this file and the base, with the resources tied to each by numbering free too"),
+    ("add", "doc, type, id? (the first free), name?, like? (an ID: this file's, else the base's): a new record of its type's size with each field at its default, or a copy of like with the resources tied to it (a ship's shän, pictures, descriptions); an undoable step"),
+    ("delete", "doc, resource, linked? (true): deletes it, and those tied to it by numbering; answers what in this file still names them; an undoable step"),
+    ("renumber", "doc, resource, to, linked? (true): gives it another ID, moves those tied to it with it, and changes every field in this file that names them; an undoable step"),
+    ("references", "doc, resource: every field in this file that names it"),
     ("help", "these commands"),
 ];
 
@@ -41,6 +48,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
 pub struct Session {
     docs: BTreeMap<u64, Document>,
     next: u64,
+    /// The game new plug-ins build on.
+    base: Option<crate::create::Base>,
 }
 
 fn arg<'a>(req: &'a Value, name: &str) -> Result<&'a Value, String> {
@@ -129,6 +138,13 @@ impl Session {
         doc.find(kind, id as i16, part)
     }
 
+    fn id16(req: &Value, name: &str) -> Result<Option<i16>, String> {
+        match req.get(name).filter(|v| !v.is_null()) {
+            None => Ok(None),
+            Some(v) => v.as_i64().and_then(|i| i16::try_from(i).ok()).map(Some).ok_or(format!("\"{name}\" should be a resource ID (-32768 to 32767)")),
+        }
+    }
+
     fn state(doc: &Document) -> Value {
         json!({ "dirty": doc.dirty(), "undo": doc.can_undo(), "redo": doc.can_redo() })
     }
@@ -163,11 +179,37 @@ impl Session {
                 let sheet = sprite::sheet(&f, sprite::columns_for(count));
                 Ok(json!({ "game": game.name(), "frames": count, "size": side, "squash": squash, "png": sprite::base64(&sheet.png()) }))
             }
+            "base" => {
+                if req.get("clear").and_then(Value::as_bool).unwrap_or(false) {
+                    self.base = None;
+                } else if let Some(p) = req.get("path").and_then(Value::as_str) {
+                    self.base = Some(crate::create::Base::load(&PathBuf::from(p))?);
+                }
+                Ok(json!({ "base": self.base.as_ref().map(|b| b.summary()) }))
+            }
+            "new" => {
+                let path = PathBuf::from(arg_str(req, "path")?);
+                let text = |k: &str| req.get(k).and_then(Value::as_str).map(String::from);
+                let how = crate::create::NewPlugin {
+                    name: arg_str(req, "name")?.into(),
+                    author: text("author"),
+                    game: text("game"),
+                    tc: req.get("tc").and_then(Value::as_bool).unwrap_or(false),
+                    extension: text("extension"),
+                };
+                let doc = Document::create(&path, how, self.base.as_ref())?;
+                self.next += 1;
+                let id = self.next;
+                let summary = doc.summary();
+                self.docs.insert(id, doc);
+                Ok(json!({ "doc": id, "summary": summary }))
+            }
             "docs" => Ok(json!({
                 "docs": self.docs.iter().map(|(id, d)| json!({ "doc": id, "path": d.path.display().to_string(), "dirty": d.dirty() })).collect::<Vec<_>>()
             })),
             _ => {
                 let id = self.doc_id(req)?;
+                let base = self.base.as_ref();
                 let doc = self.docs.get_mut(&id).unwrap();
                 match cmd {
                     "summary" => Ok(json!({ "doc": id, "summary": doc.summary() })),
@@ -258,12 +300,7 @@ impl Session {
                         Ok(json!({ "doc": id, "png": sprite::base64(&png) }))
                     }
                     "spin" => {
-                        let id16 = |name: &str| -> Result<Option<i16>, String> {
-                            match req.get(name).filter(|v| !v.is_null()) {
-                                None => Ok(None),
-                                Some(v) => v.as_i64().and_then(|i| i16::try_from(i).ok()).map(Some).ok_or(format!("\"{name}\" should be a resource ID")),
-                            }
-                        };
+                        let id16 = |name: &str| Self::id16(req, name);
                         let target = match (id16("ship")?, id16("spin")?) {
                             (Some(s), None) => crate::spin::Target::Ship(s),
                             (None, Some(s)) => crate::spin::Target::Spin(s),
@@ -280,6 +317,33 @@ impl Session {
                         let rid = arg(req, "id")?.as_i64().filter(|i| (-32768..=32767).contains(i)).ok_or("\"id\" should be a resource ID")?;
                         let copied = doc.copy_from(&from, kind, rid as i16, req.get("replace").and_then(Value::as_bool).unwrap_or(false))?;
                         Ok(json!({ "doc": id, "copied": copied, "state": Self::state(doc) }))
+                    }
+                    "free_ids" => {
+                        let kind = arg_str(req, "type")?;
+                        let ids = doc.free_ids(kind, size(req, "count").unwrap_or(1).min(1000), Self::id16(req, "from")?, base);
+                        let (lo, hi) = crate::ids::id_range(kind);
+                        Ok(json!({ "doc": id, "type": kind, "ids": ids, "range": [lo, hi], "base": base.map(|b| b.game.clone()) }))
+                    }
+                    "add" => {
+                        let kind = arg_str(req, "type")?;
+                        let added = doc.add_resource(kind, Self::id16(req, "id")?, req.get("name").and_then(Value::as_str), Self::id16(req, "like")?, base)?;
+                        Ok(json!({ "doc": id, "added": added, "resource": doc.view(added.at)?, "state": Self::state(doc) }))
+                    }
+                    "delete" => {
+                        let at = Self::at(doc, req)?;
+                        let deleted = doc.delete(at, req.get("linked").and_then(Value::as_bool).unwrap_or(true), base)?;
+                        Ok(json!({ "doc": id, "deleted": deleted, "state": Self::state(doc) }))
+                    }
+                    "renumber" => {
+                        let at = Self::at(doc, req)?;
+                        let to = Self::id16(req, "to")?.ok_or("give to: the new ID")?;
+                        let done = doc.renumber(at, to, req.get("linked").and_then(Value::as_bool).unwrap_or(true), base)?;
+                        Ok(json!({ "doc": id, "renumbered": done, "resource": doc.view(at)?, "state": Self::state(doc) }))
+                    }
+                    "references" => {
+                        let at = Self::at(doc, req)?;
+                        let r = doc.view(at)?;
+                        Ok(json!({ "doc": id, "named_by": doc.references(&[(r.kind.clone(), r.id)], base) }))
                     }
                     "close" => {
                         if doc.dirty() && !req.get("force").and_then(Value::as_bool).unwrap_or(false) {

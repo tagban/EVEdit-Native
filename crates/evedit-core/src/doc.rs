@@ -67,6 +67,10 @@ pub(crate) enum Change {
     Name { at: ResRef, before: Vec<u8>, after: Vec<u8> },
     /// A resource added at the end of a part.
     Add { part: usize, res: evfiles::Resource },
+    /// A resource taken out of a part, from `index`.
+    Remove { part: usize, index: usize, res: evfiles::Resource },
+    /// A resource's ID changed.
+    Id { at: ResRef, before: i16, after: i16 },
     /// A file in an `.evn` beside its `.rez` files (HD frames, credits): added, changed or removed.
     Entry { path: String, before: Option<Vec<u8>>, after: Option<Vec<u8>> },
 }
@@ -74,8 +78,8 @@ pub(crate) enum Change {
 impl Change {
     fn at(&self, doc: &Document) -> Option<ResRef> {
         match self {
-            Change::Data { at, .. } | Change::Name { at, .. } => Some(*at),
-            Change::Add { part, res } => doc.parts.get(*part).and_then(|p| {
+            Change::Data { at, .. } | Change::Name { at, .. } | Change::Id { at, .. } => Some(*at),
+            Change::Add { part, res } | Change::Remove { part, res, .. } => doc.parts.get(*part).and_then(|p| {
                 p.resources.resources.iter().position(|r| r.kind == res.kind && r.id == res.id).map(|index| ResRef { part: *part, index })
             }),
             Change::Entry { .. } => None,
@@ -183,14 +187,11 @@ fn layout_of(t: Option<OsType>, warnings: &mut Vec<String>) -> Layout {
 }
 
 impl Document {
-    /// Opens a plug-in: a `.rez`, an `.evn`/`.evo`/`.ev`, or a Mac file with a resource fork (its
-    /// own on macOS, or in MacBinary, BinHex or AppleDouble), or a resource file.
-    pub fn open(path: &Path) -> Result<Document, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let name = file_name(path);
-        let mut doc = Document {
+    /// A document with nothing in it yet, in `format`, to be filled and written.
+    pub(crate) fn blank(path: &Path, format: Format) -> Document {
+        Document {
             path: path.to_path_buf(),
-            format: Format::Rez,
+            format,
             layout: Layout::Nova,
             parts: Vec::new(),
             plugin: None,
@@ -200,7 +201,15 @@ impl Document {
             cursor: 0,
             saved: Some(0),
             warnings: Vec::new(),
-        };
+        }
+    }
+
+    /// Opens a plug-in: a `.rez`, an `.evn`/`.evo`/`.ev`, or a Mac file with a resource fork (its
+    /// own on macOS, or in MacBinary, BinHex or AppleDouble), or a resource file.
+    pub fn open(path: &Path) -> Result<Document, String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let name = file_name(path);
+        let mut doc = Document::blank(path, Format::Rez);
         let shown = name.clone();
         let bad = |e: evfiles::Error| format!("{shown}: {e}");
 
@@ -484,6 +493,15 @@ impl Document {
                     list.remove(i);
                 }
             }
+            Change::Remove { part, index, res } => {
+                let list = &mut self.parts[*part].resources.resources;
+                if forward {
+                    list.remove(*index);
+                } else {
+                    list.insert(*index, res.clone());
+                }
+            }
+            Change::Id { at, before, after } => self.res_mut(*at).id = if forward { *after } else { *before },
             Change::Entry { path, before, after } => {
                 let want = if forward { after } else { before };
                 let have = self.entries.iter().position(|e| &e.path == path);

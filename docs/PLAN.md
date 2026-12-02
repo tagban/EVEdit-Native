@@ -170,10 +170,38 @@ So any assistant can look up the formats in one place.
 
 ### 8. New plug-ins and total conversions
 
-- Start a plug-in on a base game (Nova, EV Override, Escape Velocity, or a TC). Pick free IDs.
-- Make a TC: start from a base game's data, change what you like, and package its Nova Files.
-- New resources from a type's table, with sensible defaults. Delete and renumber, fixing the
-  IDs that point at them.
+- **A base game (done).** A `Nova Files` folder, or a TC's folder or zip: EV Nova, EV Override
+  for Nova, EV Classic for Nova, or another. Its game is its `tc.json`'s (EV Override for Nova's
+  extension `evo` means its plug-ins are EV Override's), else its data files' (`Nova Data`,
+  `Override Data`, `EV Data`), else its folder's name. `base` in the session, `--base` on the
+  command line.
+- **New plug-ins (done).** An `.evn` with one empty `.rez` and a `plugin.json` naming the base's
+  game. Checked on EV Override for Nova's data: a ship like its Shuttle came with its `shän`,
+  pictures and descriptions at the first free ID (175).
+- **New TCs (done).** A zip with `Nova Files/`, `tc.json` (name, version, extension: the name's
+  initials unless given) and `plugin.json` (`tc`, its game its own name). From a base, the
+  base's `.rez` files, movies, music and fonts come in to change; from nothing, one empty data
+  file. Made from EV Classic for Nova: 5 data files, 2,076 resources, in 6 seconds. Whether the
+  launcher and the shell take it as an edition is EVN-Native's side: the shell finds a TC by its
+  `Nova Files` folder, in a folder or a zip.
+- **Free IDs (done).** Free in the plug-in and the base, with Nova's tied resources free too.
+  The range each type can use comes from the templates' coded ranges (every range naming
+  `gövt` reaches 128-383) and, where none says, the Nova Bible (outfits 128-639 and missions
+  128-1127, from their description IDs).
+- **New records (done).** The type's size, each field at its default: -1 for ID fields and for
+  numbers with a None option, else 0. Or `like` another, with what's tied to it.
+- **References (done).** `ids.rs` reads what each field names: ID fields (with their base,
+  `'spïn' 3000`) and coded ranges (`10000..10255 ~128 'gövt'`, high-to-low ones too). On Nova's
+  own data it finds 22,045 references Nova has, and 1,040 it doesn't: 889 are mask PICTs Nova
+  no longer uses, 147 an advice field left at 0, and 4 are real dangling references in Nova.
+  ResForge's `'STR ' 9100+99` is a string in an `STR#` list, not a resource, so it's skipped.
+- **Renumber and delete (done).** Renumbering moves the resource and what's tied to it, and
+  rewrites each field naming them in its own way; it refuses when a field can't hold the new ID,
+  or the file has it. HD frames move with a sprite. Deleting takes what's tied too, and says
+  which fields still name it. Both are one undoable step.
+- In the window: New…, Base Game…, and Add, Duplicate, Renumber and Delete on resources.
+- Next: references from the base game's records into a plug-in (a plug-in that renumbers a
+  ship the base's missions name); renumbering several at once (a block of IDs, to make room).
 - Play-test: hand the plug-in to EVN-Native's launcher and play it.
 
 ### 9. Saving in other forms

@@ -58,6 +58,13 @@ evedit spin <art.png> --preview <sheet.png> [--game nova|override|ev] [--frames 
 evedit spin <art.png> <file> (--ship <id> | --spin <id>) --sprite <id> [--mask <id>]
             [--frames 36] [--size N] [--squash 0.75] (--out <file> | --in-place)
                                             the sprite spinner (see below)
+evedit new <out.evn> --name <name> [--author <who>] [--game <game>] [--base <game data>]
+           [--tc [--extension <ext>]]       a new plug-in or TC on a base game (see below)
+evedit free-ids <file> <type> [--count N] [--from <id>] [--base <game data>]
+evedit add <file> <type> [--id <id>] [--name <name>] [--like <id>] [--base <game data>]
+           (--out <file> | --in-place)      a new record, blank or like another
+evedit renumber <file> <type> <id> <to> [--only] [--base <game data>] (--out <file> | --in-place)
+evedit delete <file> <type> <id> [--only] (--out <file> | --in-place)
 evedit json                                 a session: a JSON request a line in, an answer a line out
 evedit mcp                                  an MCP server for assistants (see below)
 ```
@@ -70,7 +77,8 @@ evedit set "My Plug.evn" shïp 128 "Cargo Capacity=40" --out "My Plug 2.evn"
 
 `evedit json` answers the same requests as the window. `{"cmd": "help"}` lists them: open, read,
 set, rename, undo, redo, save, save_as, types, sprite, set_sprite, adjust_sprite, make_hd,
-set_hd, hd, remove_hd, copy_from, spin, close. A resource is named by `type` and `id`.
+set_hd, hd, remove_hd, copy_from, spin, base, new, free_ids, add, delete, renumber, references,
+close. A resource is named by `type` and `id`.
 
 ```json
 {"cmd": "open", "path": "My Plug.evn"}
@@ -83,8 +91,8 @@ set_hd, hd, remove_hd, copy_from, spin, close. A resource is named by `type` and
 
 `evedit mcp` is an MCP server on standard input and output. Its tools are the same commands:
 open, read, set, rename, undo, redo, types, sprite (a picture the assistant can see), set_sprite,
-adjust_sprite, make_hd, set_hd, copy_from, spin, and save and save_as, which an assistant should use
-only when you ask. There's no tool to publish. Its resources are each game's type table
+adjust_sprite, make_hd, set_hd, copy_from, spin, base, free_ids, add, delete, renumber,
+references, and new, save and save_as, which an assistant should use only when you ask. There's no tool to publish. Its resources are each game's type table
 (`evedit://types/nova`) and the open plug-ins' summaries.
 
 Claude Code:
@@ -118,6 +126,34 @@ evedit spin raven.png "My Plug.evn" --ship 128 --sprite 1000 --out "My Plug 2.ev
 The art keeps its own size unless it's too big for the frame. `--preview sheet.png` shows the
 frames without changing anything. In the window, Spin Art… does the same, with the frames
 turning as you choose; dropping a PNG on the window starts it.
+
+## New plug-ins and TCs
+
+A plug-in builds on a game: EV Nova, EV Override or Escape Velocity (played on Nova as EV
+Override for Nova and EV Classic for Nova), or another TC. Give EV Edit that game's data, its
+`Nova Files` folder or a TC's folder or zip (`--base`, or Base Game… in the window), and:
+
+- **A new plug-in** is an `.evn` (`.evo` for EV Override, `.ev` for Escape Velocity, a TC's own
+  extension) with one empty `.rez`, its `plugin.json` naming the base's game.
+- **A new TC** (`--tc`) is a game of its own: a zip with its `Nova Files`, a `tc.json` naming it
+  and its extension, and a `plugin.json`. Given a base, it starts as a copy of the base's data,
+  movies, music and fonts, to change as you like.
+- **Free IDs** are free in the plug-in and in the base game, inside the range each type can use
+  (`gövt` 128-383, `shïp` 128-895, `oütf` 128-639...), with the resources Nova ties to them by
+  number free too: a ship's `shän` at the same ID, its pictures at +2872 and +4872, its
+  descriptions at +12872 and +13872.
+- **New records** are their type's size with each field at its default: ID fields name nothing
+  (-1), numbers with a None option take it, the rest are 0. Or one starts `--like` another (the
+  plug-in's, else the base's) and brings its `shän`, pictures and descriptions to the new ID.
+- **Renumbering** moves a resource and what's tied to it, and changes every field in the
+  plug-in that names them, the way that field names them: a mission available at "Govt
+  Stellars" 10000 (`gövt` 128) says 10012 once the government is 140. **Deleting** says which
+  fields still name what's gone.
+
+```bash
+evedit new "Rebels.evo" --name "Rebel Ships" --base "EV Nova/EV Override/Nova Files"
+evedit add "Rebels.evo" shïp --like 128 --base "EV Nova/EV Override/Nova Files" --in-place
+```
 
 ## EVN-Native plug-ins
 

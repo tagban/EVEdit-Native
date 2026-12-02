@@ -9,6 +9,8 @@
 //!   evedit types [--game G] [--type T]          the type table, as JSON
 //!   evedit sprite export|import|hd ...          a sprite's frames as a PNG sheet, and back
 //!   evedit spin ...                             the sprite spinner: art into a ship's frames
+//!   evedit new|add|free-ids|renumber|delete ... new plug-ins and TCs on a base game, new
+//!                                               records, IDs changed with what names them
 //!   evedit mcp                                  an MCP server, for assistants
 //!   evedit json                                 a session: one JSON request a line on standard
 //!                                               input, one answer a line on standard output
@@ -52,6 +54,27 @@ const USAGE: &str = "EV Edit from the command line.
                                               the sprite spinner: art from straight above, facing
                                               up, turned into a ship's frames and packed for the
                                               file's game (Nova's squashed for its tilted camera)
+  evedit new <out.evn> --name <name> [--author <who>] [--game <game>] [--base <game data>]
+             [--tc [--extension <ext>]]
+                                              a new plug-in for the base's game (--base: a Nova
+                                              Files folder, or a TC's folder or zip); with --tc,
+                                              a total conversion of its own, a zip starting from
+                                              the base's data
+  evedit free-ids <file> <type> [--count N] [--from <id>] [--base <game data>]
+                                              IDs free in the file and the base, with those tied
+                                              to them by numbering free too
+  evedit add <file> <type> [--id <id>] [--name <name>] [--like <id>] [--base <game data>]
+             (--out <file> | --in-place)
+                                              a new record, each field at its default, or a copy
+                                              of --like (the file's, else the base's) with its
+                                              shän, pictures and descriptions
+  evedit renumber <file> <type> <id> <to> [--only] [--base <game data>]
+                  (--out <file> | --in-place)
+                                              another ID, for it and what's tied to it (not with
+                                              --only), and for every field that names them
+  evedit delete <file> <type> <id> [--only] (--out <file> | --in-place)
+                                              deleted with what's tied to it; says what still
+                                              names it
   evedit json                                 a session: one JSON request a line in, one answer
                                               a line out ({\"cmd\": \"help\"} lists the commands)
   evedit mcp                                  an MCP server on standard input and output, for
@@ -84,6 +107,26 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> bool {
         }
         None => false,
     }
+}
+
+/// Runs `req` on the open file, then saves to `out` or over it; the answer, with where it went.
+fn edit_and_save(s: &mut Session, req: &Value, out: &Option<String>) -> Value {
+    let mut a = s.handle(req);
+    if a["ok"] != json!(true) {
+        return a;
+    }
+    let saved = match out {
+        Some(o) => s.handle(&json!({ "cmd": "save_as", "path": o })),
+        None => s.handle(&json!({ "cmd": "save" })),
+    };
+    if saved["ok"] != json!(true) {
+        return saved;
+    }
+    a["saved"] = saved["path"].clone();
+    if a.get("state").is_some() {
+        a["state"] = saved["state"].clone();
+    }
+    a
 }
 
 fn main() -> ExitCode {
@@ -252,6 +295,73 @@ fn main() -> ExitCode {
             }
             answer(&a)
         }
+        "new" => {
+            let mut req = json!({ "cmd": "new", "tc": take_flag(&mut args, "--tc") });
+            for (flag, key) in [("--name", "name"), ("--author", "author"), ("--game", "game"), ("--extension", "extension")] {
+                if let Some(v) = take_opt(&mut args, flag) {
+                    req[key] = json!(v);
+                }
+            }
+            if let Some(b) = take_opt(&mut args, "--base") {
+                let a = s.handle(&json!({ "cmd": "base", "path": b }));
+                if a["ok"] != json!(true) {
+                    return answer(&a);
+                }
+            }
+            let Some(path) = args.first() else { return fail("give the file to make: evedit new <out.evn> --name <name>") };
+            req["path"] = json!(path);
+            answer(&s.handle(&req))
+        }
+        "free-ids" | "add" | "renumber" | "delete" => {
+            let out = take_opt(&mut args, "--out");
+            let in_place = take_flag(&mut args, "--in-place");
+            let only = take_flag(&mut args, "--only");
+            let mut req = json!({ "cmd": cmd.replace('-', "_"), "part": part });
+            for (flag, key) in [("--count", "count"), ("--from", "from"), ("--id", "id"), ("--like", "like")] {
+                if let Some(v) = take_opt(&mut args, flag) {
+                    match v.parse::<i64>() {
+                        Ok(n) => req[key] = json!(n),
+                        Err(_) => return fail(format!("{flag} takes a number")),
+                    }
+                }
+            }
+            if let Some(n) = take_opt(&mut args, "--name") {
+                req["name"] = json!(n);
+            }
+            if let Some(b) = take_opt(&mut args, "--base") {
+                let a = s.handle(&json!({ "cmd": "base", "path": b }));
+                if a["ok"] != json!(true) {
+                    return answer(&a);
+                }
+            }
+            let Some(path) = args.first().cloned() else { return fail("give a file") };
+            let Some(kind) = args.get(1).cloned() else { return fail("give a type, such as shïp") };
+            req["type"] = json!(kind);
+            if matches!(cmd.as_str(), "renumber" | "delete") {
+                let (_, id) = match resource(&args) {
+                    Ok(r) => r,
+                    Err(e) => return fail(e),
+                };
+                req["id"] = json!(id);
+                req["linked"] = json!(!only);
+                if cmd == "renumber" {
+                    match args.get(3).and_then(|t| t.parse::<i64>().ok()) {
+                        Some(to) => req["to"] = json!(to),
+                        None => return fail("give the new ID: evedit renumber <file> <type> <id> <to>"),
+                    }
+                }
+            }
+            if let Err(a) = open(&mut s, &path) {
+                return answer(&a);
+            }
+            if cmd == "free-ids" {
+                return answer(&s.handle(&req));
+            }
+            if out.is_none() && !in_place {
+                return fail("say where to save: --out <file>, or --in-place to save over the file");
+            }
+            answer(&edit_and_save(&mut s, &req, &out))
+        }
         "to-evn" => {
             let name = take_opt(&mut args, "--name");
             let author = take_opt(&mut args, "--author");
@@ -327,7 +437,7 @@ fn main() -> ExitCode {
         }
         _ => {
             let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
-            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, to-evn, json or mcp (whose requests are {})", known.join(", ")))
+            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, to-evn, new, free-ids, add, renumber, delete, json or mcp (whose requests are {})", known.join(", ")))
         }
     }
 }

@@ -7,6 +7,8 @@
 //! - [`doc`]: an open file, its edits and undo history, and saving it.
 //! - [`sprite`]: sprites as frames and sheets, new frames from PNGs, HD frames, art copied in.
 //! - [`spin`]: the sprite spinner: top-down art turned into a ship's frames, packed per game.
+//! - [`ids`]: what each field names, the IDs each type can use, resources tied by numbering, free IDs.
+//! - [`create`]: new plug-ins and TCs on a base game, new records, deleting and renumbering.
 //! - [`convert`]: any plug-in saved as an EVN-Native `.evn` (EV and EV Override ones ported).
 //! - [`describe`]: the type table written out as JSON, for assistants and evedit.net.
 //! - [`session`]: all of that as JSON requests, for the window, the command line and assistants.
@@ -14,9 +16,11 @@
 //! Reading and writing the files themselves is EVN-Native's `evfiles` library.
 
 pub mod convert;
+pub mod create;
 pub mod describe;
 pub mod doc;
 pub mod form;
+pub mod ids;
 pub mod session;
 pub mod spin;
 pub mod sprite;
