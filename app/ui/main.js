@@ -1016,7 +1016,7 @@ function showSpinForm() {
     spun.squash = v;
     again();
   })));
-  f.append(hint(nova ? "Nova's ships look shorter facing up than sideways; tilted matches them." : "EV and EV Override ships are seen from straight above."));
+  f.append(hint(!nova ? "EV and EV Override ships are seen from straight above." : seenFromAbove() ? "EV and EV Override ships are seen from straight above, in their TCs for Nova too." : "Nova's ships look shorter facing up than sideways; tilted matches them."));
 }
 
 function previewSpin() {
