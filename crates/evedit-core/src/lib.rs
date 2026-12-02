@@ -10,6 +10,7 @@
 //! - [`ids`]: what each field names, the IDs each type can use, resources tied by numbering, free IDs.
 //! - [`create`]: new plug-ins and TCs on a base game, new records, deleting and renumbering.
 //! - [`convert`]: any plug-in saved as an EVN-Native `.evn` (EV and EV Override ones ported).
+//! - [`dump`]: every resource of a plug-in or a game's data at once, for ID databases.
 //! - [`describe`]: the type table written out as JSON, for assistants and evedit.net.
 //! - [`session`]: all of that as JSON requests, for the window, the command line and assistants.
 //!
@@ -19,6 +20,7 @@ pub mod convert;
 pub mod create;
 pub mod describe;
 pub mod doc;
+pub mod dump;
 pub mod form;
 pub mod ids;
 pub mod session;

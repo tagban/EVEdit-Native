@@ -7,6 +7,8 @@
 //!                                               sets fields, then saves to --out, or over the
 //!                                               file only with --in-place
 //!   evedit types [--game G] [--type T]          the type table, as JSON
+//!   evedit dump <file or game data> [--type T]... [--fields] [--lines]
+//!                                               every resource by type, ID and name, at once
 //!   evedit sprite export|import|hd ...          a sprite's frames as a PNG sheet, and back
 //!   evedit spin ...                             the sprite spinner: art into a ship's frames
 //!   evedit new|add|free-ids|renumber|delete ... new plug-ins and TCs on a base game, new
@@ -36,6 +38,12 @@ const USAGE: &str = "EV Edit from the command line.
   evedit types [--game nova|override|ev] [--type <type>]
                                               the type table: every field of every type, with
                                               offsets, sizes, options and references
+  evedit dump <file or game data> [--type <type>]... [--fields] [--lines]
+                                              every resource of a plug-in or a game's data (a
+                                              Nova Files folder, or a TC's folder or zip) by
+                                              type, ID and name; --fields adds each record's
+                                              fields and what they name; --lines writes one
+                                              resource a line after a first line about the file
   evedit sprite export <file> <type> <id> <sheet.png>
                                               a sprite's frames as a PNG sheet
   evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
@@ -374,6 +382,34 @@ fn main() -> ExitCode {
             }
             answer(&s.handle(&json!({ "cmd": "save_as", "evn": true, "path": out, "name": name, "author": author, "base": base })))
         }
+        "dump" => {
+            let fields = take_flag(&mut args, "--fields");
+            let lines = take_flag(&mut args, "--lines");
+            let mut types = Vec::new();
+            while let Some(t) = take_opt(&mut args, "--type") {
+                types.extend(t.split(',').map(|t| t.to_string()).filter(|t| !t.is_empty()));
+            }
+            let Some(path) = args.first() else { return fail("give a plug-in, or a game's Nova Files folder or TC") };
+            let d = match evedit_core::dump::dump(std::path::Path::new(path), &evedit_core::dump::DumpOptions { types, fields }) {
+                Ok(d) => d,
+                Err(e) => return fail(e),
+            };
+            let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+            let mut head = d.head;
+            head["ok"] = json!(true);
+            head["count"] = json!(d.resources.len());
+            if lines {
+                let _ = writeln!(out, "{}", serde_json::to_string(&head).unwrap());
+                for r in &d.resources {
+                    let _ = writeln!(out, "{}", serde_json::to_string(r).unwrap());
+                }
+            } else {
+                head["resources"] = Value::Array(d.resources);
+                let _ = writeln!(out, "{}", serde_json::to_string_pretty(&head).unwrap());
+            }
+            let _ = out.flush();
+            ExitCode::SUCCESS
+        }
         "info" => {
             let Some(path) = args.first() else { return fail("give a file") };
             match open(&mut s, path) {
@@ -437,7 +473,7 @@ fn main() -> ExitCode {
         }
         _ => {
             let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
-            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, to-evn, new, free-ids, add, renumber, delete, json or mcp (whose requests are {})", known.join(", ")))
+            fail(format!("no command {cmd:?}: use info, read, set, types, dump, sprite, spin, to-evn, new, free-ids, add, renumber, delete, json or mcp (whose requests are {})", known.join(", ")))
         }
     }
 }

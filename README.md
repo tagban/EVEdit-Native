@@ -53,6 +53,9 @@ evedit read <file> <type> <id> [--part N]   one resource's fields
 evedit set <file> <type> <id> <field>=<value>... (--out <file> | --in-place)
 evedit types [--game nova|override|ev] [--type <type>]
                                             the type table: every field of every type
+evedit dump <file or game data> [--type <type>]... [--fields] [--lines]
+                                            every resource at once, by type, ID and name; with
+                                            --fields, each record's fields and what they name
 evedit sprite export <file> <type> <id> <sheet.png>
 evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
 evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
@@ -90,6 +93,15 @@ close. A resource is named by `type` and `id`.
 {"cmd": "set", "type": "shïp", "id": 128, "field": "Cargo Capacity", "value": 40}
 {"cmd": "make_hd", "type": "rlëD", "id": 200, "scale": 2}
 {"cmd": "save"}
+```
+
+`evedit dump` reads everything at once, for a database of IDs such as evedit.net's: EV Nova's
+whole data with every field takes well under a second (8,362 resources), where one `evedit read`
+a resource would take minutes. `--lines` writes a line about the file, then one resource a line.
+A resource a later file replaces (the game uses the last) says `"used": false`.
+
+```bash
+evedit dump "EV Nova/Nova Files" --fields --lines > nova.jsonl
 ```
 
 ## Assistants (MCP)
