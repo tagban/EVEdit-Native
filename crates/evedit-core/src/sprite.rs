@@ -110,6 +110,33 @@ pub fn read_png(bytes: &[u8]) -> Result<Image, String> {
     Ok(img)
 }
 
+/// A picture from a PNG or a JPEG file's bytes.
+pub fn read_picture(bytes: &[u8]) -> Result<Image, String> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        read_jpeg(bytes)
+    } else {
+        read_png(bytes)
+    }
+}
+
+fn read_jpeg(bytes: &[u8]) -> Result<Image, String> {
+    use zune_jpeg::JpegDecoder;
+    use zune_jpeg::zune_core::colorspace::ColorSpace;
+    use zune_jpeg::zune_core::options::DecoderOptions;
+    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGB).set_max_width(8192).set_max_height(8192);
+    let mut dec = JpegDecoder::new_with_options(std::io::Cursor::new(bytes), options);
+    let rgb = dec.decode().map_err(|e| format!("the JPEG didn't read: {e:?}"))?;
+    let (w, h) = dec.dimensions().ok_or("the JPEG has no size")?;
+    if rgb.len() < w * h * 3 {
+        return Err("the JPEG is cut short".into());
+    }
+    let mut img = Image::new(w, h);
+    for (o, i) in img.rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)) {
+        o.copy_from_slice(&[i[0], i[1], i[2], 255]);
+    }
+    Ok(img)
+}
+
 pub fn base64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }

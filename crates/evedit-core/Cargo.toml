@@ -13,6 +13,8 @@ serde_json.workspace = true
 # reading PNG sheets of new frames; base64 carries pictures in JSON
 png = "0.18"
 base64 = "0.23"
+# photos for landscapes and title screens (the decoder evfiles already uses for QuickTime pictures)
+zune-jpeg = "0.5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # a Mac file's resource fork and Finder info, which macOS keeps as extended attributes

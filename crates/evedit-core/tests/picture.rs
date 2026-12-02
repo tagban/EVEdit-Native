@@ -205,3 +205,13 @@ fn session_commands() {
     assert_eq!(a["start"]["intros"][0]["text"]["text"], json!("Hello."), "{a}");
     assert_eq!(s.handle(&json!({ "cmd": "landscape", "id": 128, "png": png, "fit": "sideways" }))["ok"], json!(false));
 }
+
+#[test]
+fn photos_too() {
+    // a JPEG of a picture drawn for these tests (96 wide), read like a PNG
+    let jpg = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/drawn.jpg")).unwrap();
+    let img = evedit_core::sprite::read_picture(&jpg).unwrap();
+    assert_eq!((img.width, img.height), (96, 44));
+    assert!(img.rgba.chunks_exact(4).all(|p| p[3] == 255));
+    assert!(evedit_core::sprite::read_picture(b"neither").is_err());
+}

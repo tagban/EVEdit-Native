@@ -75,7 +75,7 @@ fn layout(name: &str) -> Result<Layout, String> {
     }
 }
 
-/// A picture given in a request: `png` as base64, or `file` a path to a PNG.
+/// A picture given in a request: `png` as base64 (a PNG or JPEG), or `file` a path to one.
 fn image(req: &Value) -> Result<evfiles::graphics::Image, String> {
     let bytes = if let Some(b) = req.get("png").and_then(Value::as_str) {
         sprite::unbase64(b)?
@@ -83,7 +83,7 @@ fn image(req: &Value) -> Result<evfiles::graphics::Image, String> {
         let f = arg_str(req, "file")?;
         std::fs::read(f).map_err(|e| format!("{f}: {e}"))?
     };
-    sprite::read_png(&bytes)
+    sprite::read_picture(&bytes)
 }
 
 fn num(req: &Value, name: &str) -> Option<f64> {
