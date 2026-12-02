@@ -112,6 +112,8 @@ pub struct Document {
     saved: Option<usize>,
     /// What opening it found: repairs made to read it, layouts guessed.
     pub warnings: Vec<String>,
+    /// Whether its Finder type named its layout (else its records' sizes did, or nothing did).
+    typed: bool,
 }
 
 #[derive(Serialize)]
@@ -171,18 +173,65 @@ fn file_name(p: &Path) -> String {
     p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-fn layout_of(t: Option<OsType>, warnings: &mut Vec<String>) -> Layout {
-    match Game::from_finder_type(t) {
-        Some(Game::Nova) => Layout::Nova,
-        Some(Game::Override) => {
-            warnings.push("An EV Override plug-in: EV Edit doesn't have EV Override's record layouts yet, so its records show as bytes.".into());
-            Layout::Override
+/// The layout a Mac file's Finder type names, if it names a game's plug-in.
+fn layout_of(t: Option<OsType>) -> Option<Layout> {
+    Game::from_finder_type(t).map(|g| match g {
+        Game::Nova => Layout::Nova,
+        Game::Override => Layout::Override,
+        Game::Classic => Layout::Classic,
+    })
+}
+
+/// What a file's records' sizes say about whose layouts they're in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BySizes {
+    /// Nova's, or nothing to go by: none of the types whose sizes differ between the games.
+    Nova,
+    /// Escape Velocity's or EV Override's, and which.
+    Older(Layout),
+    /// Escape Velocity's or EV Override's, which store these records alike.
+    EitherOlder,
+}
+
+/// Whether a record of `kind` and `size` is one Escape Velocity's editors made, EV Override's, or
+/// either's: (EV, EV Override). EV Override reads EV's records, but made its own ships, weapons
+/// and missions longer, and from 1.0.1 on every record longer still.
+fn older_fit(kind: &str, size: usize) -> Option<(bool, bool)> {
+    Some(match (kind, size) {
+        ("shïp", 74) | ("wëap", 30) | ("mïsn", 82) => (true, false),
+        ("shïp", 76 | 112 | 114) | ("wëap", 32 | 52) | ("mïsn", 96 | 112) => (false, true),
+        ("sÿst", 80 | 96) | ("spöb", 48) | ("oütf", 38) | ("düde", 48) | ("gövt", 38) | ("përs", 68) | ("öops", 28) => (false, true),
+        ("dëqt", 2) | ("yëä®", 2 | 18) => (false, true),
+        ("sÿst", 72) | ("spöb", 32) | ("oütf", 18) | ("düde", 24) | ("gövt", 22) | ("përs", 52) | ("öops", 12) => (true, true),
+        ("flët", 30 | 48) | ("jünk", 8) | ("nëbu", 8) => (true, true),
+        _ => return None,
+    })
+}
+
+/// Whose layouts records are in, by their sizes: Nova's records are several times the size of
+/// Escape Velocity's and EV Override's, so whichever more of them fit says. Between the older two,
+/// the records only one of them made.
+pub fn layout_by_sizes<'a>(resources: impl IntoIterator<Item = &'a evfiles::Resource>) -> BySizes {
+    let (mut nova, mut older, mut ev, mut evo) = (0usize, 0usize, 0usize, 0usize);
+    for r in resources {
+        let kind = r.kind.text();
+        let size = r.data.len();
+        if evfiles::nova::DATA_TYPES.iter().any(|(t, s)| *t == kind && *s > 0 && *s == size) {
+            nova += 1;
+        } else if let Some((e, o)) = older_fit(&kind, size) {
+            older += 1;
+            ev += usize::from(e && !o);
+            evo += usize::from(o && !e);
         }
-        Some(Game::Classic) => {
-            warnings.push("An Escape Velocity plug-in: EV Edit doesn't have Escape Velocity's record layouts yet, so its records show as bytes.".into());
-            Layout::Classic
-        }
-        None => Layout::Nova,
+    }
+    if older == 0 || nova >= older {
+        BySizes::Nova
+    } else if evo > ev {
+        BySizes::Older(Layout::Override)
+    } else if ev > evo {
+        BySizes::Older(Layout::Classic)
+    } else {
+        BySizes::EitherOlder
     }
 }
 
@@ -201,12 +250,38 @@ impl Document {
             cursor: 0,
             saved: Some(0),
             warnings: Vec::new(),
+            typed: false,
         }
     }
 
     /// Opens a plug-in: a `.rez`, an `.evn`/`.evo`/`.ev`, or a Mac file with a resource fork (its
-    /// own on macOS, or in MacBinary, BinHex or AppleDouble), or a resource file.
+    /// own on macOS, or in MacBinary, BinHex or AppleDouble), or a resource file. Its layout is
+    /// the one its Finder type names, else the one its records' sizes say.
     pub fn open(path: &Path) -> Result<Document, String> {
+        Document::open_for(path, None)
+    }
+
+    /// [`Document::open`], against a base game: when a file's records could be Escape Velocity's
+    /// or EV Override's alike, `game`'s layout (if it's one of those) says which.
+    pub fn open_for(path: &Path, game: Option<Layout>) -> Result<Document, String> {
+        let mut doc = Document::read(path)?;
+        if doc.typed {
+            return Ok(doc);
+        }
+        let layout = match layout_by_sizes(doc.parts.iter().flat_map(|p| p.resources.resources.iter())) {
+            BySizes::Nova => return Ok(doc),
+            BySizes::Older(l) => l,
+            BySizes::EitherOlder => game.filter(|l| *l != Layout::Nova).unwrap_or(Layout::Classic),
+        };
+        doc.layout = layout;
+        doc.warnings.push(format!(
+            "Its records are {}'s, by their sizes, not Nova's: EV Edit shows them in that game's own layouts.",
+            layout.name()
+        ));
+        Ok(doc)
+    }
+
+    fn read(path: &Path) -> Result<Document, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let name = file_name(path);
         let mut doc = Document::blank(path, Format::Rez);
@@ -246,7 +321,7 @@ impl Document {
         {
             let rf = fork::read(&rsrc).map_err(bad)?;
             doc.format = Format::MacFork;
-            doc.layout = layout_of(file_type, &mut doc.warnings);
+            doc.take_type(file_type);
             doc.mac = Some(MacFile { name: name.clone(), file_type, creator, data: bytes, rsrc: Vec::new() });
             doc.parts.push(Part { name, resources: rf, entry: None });
             return Ok(doc);
@@ -273,7 +348,7 @@ impl Document {
             let rf = fork::read(&f.rsrc).map_err(bad)?;
             f.rsrc = Vec::new();
             doc.format = format;
-            doc.layout = layout_of(f.file_type, &mut doc.warnings);
+            doc.take_type(f.file_type);
             doc.parts.push(Part { name: f.name.clone(), resources: rf, entry: None });
             doc.mac = Some(f);
             return Ok(doc);
@@ -288,6 +363,14 @@ impl Document {
         Err(format!(
             "{name}: EV Edit can't open this. It opens .rez files, .evn/.evo/.ev files, and Mac plug-ins (a resource fork, MacBinary, BinHex or AppleDouble)."
         ))
+    }
+
+    /// The layout a Finder type names, when it names one.
+    fn take_type(&mut self, t: Option<OsType>) {
+        if let Some(l) = layout_of(t) {
+            self.layout = l;
+            self.typed = true;
+        }
     }
 
     pub fn dirty(&self) -> bool {

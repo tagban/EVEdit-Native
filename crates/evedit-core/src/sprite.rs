@@ -595,6 +595,14 @@ impl Document {
     /// made what came in, in `credits.json`, so the plug-in can thank them. One undoable step.
     pub fn copy_from(&mut self, from: &Path, kind: &str, id: i16, replace: bool) -> Result<Copied, String> {
         let src = Document::open(from)?;
+        if src.layout != self.layout {
+            return Err(format!(
+                "{} is in {}'s layouts and this file in {}'s: its records would read wrongly here. Save it as an EVN-Native plug-in first (which ports it onto Nova), then copy from that",
+                from.display(),
+                src.layout.name(),
+                self.layout.name()
+            ));
+        }
         let first = src.find_last(kind, id).ok_or_else(|| format!("{} has no {kind} {id}", from.display()))?;
         // what to copy: the resource, then the art its fields name, in the source's own layout
         let mut want: Vec<ResRef> = vec![first];

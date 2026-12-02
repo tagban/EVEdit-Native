@@ -6,7 +6,8 @@ use serde::Serialize;
 use std::sync::OnceLock;
 
 /// Whose record layouts a file uses. EV and EV Override use some of Nova's type codes with other
-/// layouts; `.evo` and `.ev` files are already ported to Nova's.
+/// layouts. EVN-Native's `.evo` and `.ev` plug-ins are usually ported to Nova's; a file's Finder
+/// type, else its records' sizes, say which it has (see `doc::layout_by_sizes`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum Layout {
     #[serde(rename = "EV Nova")]
@@ -39,14 +40,18 @@ fn common() -> &'static Templates {
     })
 }
 
+/// A layout's own templates: ResForge's for Nova, EV Edit's for EV and EV Override.
+pub fn templates(layout: Layout) -> &'static Templates {
+    match layout {
+        Layout::Nova => Templates::nova(),
+        Layout::Override => Templates::classic(true),
+        Layout::Classic => Templates::classic(false),
+    }
+}
+
 /// The template tree for a type in a layout, if EV Edit has one.
 pub fn tree(layout: Layout, kind: &str) -> Option<&'static [Node]> {
-    let own = match layout {
-        Layout::Nova => Templates::nova().tree(kind),
-        // EV's and EV Override's own layouts: still to write (docs/PLAN.md, milestone 3)
-        Layout::Override | Layout::Classic => None,
-    };
-    own.or_else(|| common().tree(kind))
+    templates(layout).tree(kind).or_else(|| common().tree(kind))
 }
 
 /// A line on what a type is.
@@ -56,6 +61,7 @@ pub fn about(kind: &str) -> Option<&'static str> {
         "chär" => "a starting character: ship, money, date, location, opening text",
         "cölr" => "interface colours and fonts",
         "crön" => "a timed event: when it can happen, what it changes, news it posts",
+        "dëqt" => "a mission text's movie: shown before, after or instead of the text (EV Override)",
         "dësc" => "a description: text shown for a ship, outfit, planet, mission and more",
         "düde" => "a mix of ships that appear together, with their government and AI",
         "flët" => "a fleet: a lead ship, escorts, government, where it appears",
@@ -72,9 +78,11 @@ pub fn about(kind: &str) -> Option<&'static str> {
         "shän" => "a ship's graphics: sprites and layers (lights, engines, shields), exit points",
         "shïp" => "a ship: its performance, defences, weapons, price and availability",
         "spïn" => "a sprite: which rlëD (or PICT) it uses, frame size and grid",
+        "spït" => "how many sprites the game's graphics have, for its progress bar as it starts",
         "spöb" => "a stellar object: a planet or station, what it offers, its defences",
         "sÿst" => "a star system: position, links, stellar objects, traffic",
         "wëap" => "a weapon: damage, speed, guidance, graphics, sounds",
+        "yëä®" => "years added to the date a new pilot starts on (EV Override)",
         "rlëD" | "rlë8" => "a sprite's frames",
         "PICT" => "a picture",
         "snd " => "a sound",

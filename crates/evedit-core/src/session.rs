@@ -162,7 +162,9 @@ impl Session {
             "help" => Ok(json!({ "commands": COMMANDS.iter().map(|(c, h)| json!({ "cmd": c, "about": h })).collect::<Vec<_>>() })),
             "open" => {
                 let path = PathBuf::from(arg_str(req, "path")?);
-                let doc = Document::open(&path)?;
+                // when its records could be EV's or EV Override's alike, the base game's say which
+                let game = self.base.as_ref().and_then(|b| layout(&b.game).ok());
+                let doc = Document::open_for(&path, game)?;
                 self.next += 1;
                 let id = self.next;
                 let summary = doc.summary();

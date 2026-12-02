@@ -407,7 +407,11 @@ impl Document {
     pub(crate) fn need_nova(&self) -> Result<(), String> {
         match self.layout {
             Layout::Nova => Ok(()),
-            l => Err(format!("EV Edit doesn't have {}'s record layouts yet: Save As .evn first, to edit it in Nova's", l.name())),
+            l => Err(format!(
+                "this works in Nova's layouts only, and this file's records are {}'s: save it as an EVN-Native plug-in (.{}) first, which ports it onto Nova",
+                l.name(),
+                if l == Layout::Override { "evo" } else { "ev" }
+            )),
         }
     }
 

@@ -248,6 +248,9 @@ pub enum Node {
     Keyed(Vec<Section>),
     /// `KRID`: keyed sections after it go by the resource's own ID.
     KeyIsId,
+    /// `TAIL`, EV Edit's own: the fields after it came in a later version of the game, so a record
+    /// may end before any of them (EV Override's from 1.0.1 on are longer than its first ones).
+    Tail,
     /// An element EV Edit doesn't read: the form stops there and shows the rest as bytes.
     Unknown { code: String, label: String },
 }
@@ -292,15 +295,7 @@ pub struct Templates {
 impl Templates {
     /// The `TMPL` resources of a resource file, by name.
     pub fn from_resources(rf: &ResourceFile) -> Templates {
-        let tmpl = evfiles::OsType(*b"TMPL");
-        let mut t = Templates::default();
-        for r in rf.resources.iter().filter(|r| r.kind == tmpl) {
-            if let Ok(elems) = parse(&r.data) {
-                t.by_name.insert(r.name_text(), elems);
-            }
-        }
-        t.build();
-        t
+        Templates::from_elems(elems_of(rf).into_iter().collect())
     }
 
     pub fn from_elems(list: Vec<(String, Vec<Elem>)>) -> Templates {
@@ -309,13 +304,44 @@ impl Templates {
         t
     }
 
-    /// ResForge's EV Nova templates (third_party/resforge).
+    /// ResForge's EV Nova templates (third_party/resforge), with sÿst's fields named.
     pub fn nova() -> &'static Templates {
         static NOVA: OnceLock<Templates> = OnceLock::new();
         NOVA.get_or_init(|| {
             let bytes = include_bytes!("../../../third_party/resforge/NovaTemplates.rsrc");
             let rf = evfiles::fork::read(bytes).expect("ResForge's Nova templates read");
-            Templates::from_resources(&rf)
+            let mut by_name = elems_of(&rf);
+            if let Some(syst) = by_name.get_mut("sÿst") {
+                name_syst_fields(syst);
+            }
+            Templates::from_elems(by_name.into_iter().collect())
+        })
+    }
+
+    /// EV Edit's own templates for Escape Velocity's and EV Override's records
+    /// (`templates/classic.tmpl`): the types both games share, and each game's own where they
+    /// differ.
+    pub fn classic(override_: bool) -> &'static Templates {
+        static EV: OnceLock<Templates> = OnceLock::new();
+        static EVO: OnceLock<Templates> = OnceLock::new();
+        let (cell, game) = if override_ { (&EVO, "evo") } else { (&EV, "ev") };
+        cell.get_or_init(|| {
+            let all = read_text(include_str!("../templates/classic.tmpl")).expect("EV Edit's EV and EV Override templates read");
+            let mut mine: HashMap<String, Vec<Elem>> = HashMap::new();
+            // shared ones first, so a game's own replaces one of the same name
+            for (name, elems) in &all {
+                if !name.contains(':') {
+                    mine.insert(name.clone(), elems.clone());
+                }
+            }
+            for (name, elems) in all {
+                if let Some((g, own)) = name.split_once(':')
+                    && g == game
+                {
+                    mine.insert(own.to_string(), elems);
+                }
+            }
+            Templates::from_elems(mine.into_iter().collect())
         })
     }
 
@@ -393,6 +419,7 @@ impl Templates {
             // links to related resources, and endings handled by their openers
             "RREF" | "KEYE" | "LSTE" => vec![],
             "KRID" => vec![Node::KeyIsId],
+            "TAIL" => vec![Node::Tail],
             "KEYB" => {
                 *i -= 1;
                 let mut sections = Vec::new();
@@ -442,7 +469,11 @@ impl Templates {
             _ if code.len() == 4 && code.starts_with('R') && hex3(&code[1..]).is_some() => {
                 let count = hex3(&code[1..]).unwrap();
                 let start = parse_int(&meta).unwrap_or(1);
-                let body = if *i < e.len() { self.one(e, i, depth + 1) } else { vec![] };
+                let mut body = if *i < e.len() { self.one(e, i, depth + 1) } else { vec![] };
+                // the repeated element's options are part of it, as in ResForge
+                if *i < e.len() && matches!(e[*i].kind.as_str(), "CASE" | "CASR") {
+                    body.extend(self.one(e, i, depth + 1));
+                }
                 vec![Node::Repeat { label: name, start, count, body }]
             }
             _ => match Kind::of(code) {
@@ -451,6 +482,83 @@ impl Templates {
             },
         }
     }
+}
+
+/// A resource file's `TMPL` resources' elements, by name.
+fn elems_of(rf: &ResourceFile) -> HashMap<String, Vec<Elem>> {
+    let tmpl = evfiles::OsType(*b"TMPL");
+    let mut by_name = HashMap::new();
+    for r in rf.resources.iter().filter(|r| r.kind == tmpl) {
+        if let Ok(elems) = parse(&r.data) {
+            by_name.insert(r.name_text(), elems);
+        }
+    }
+    by_name
+}
+
+/// ResForge's sÿst names its dude types and its pers only in display rows (repeated `PACK`s, which
+/// EV Edit doesn't show) and both lists of probabilities "Probs". Named here as the fields they
+/// are, so a form doesn't show the dude types as more "Nav Defaults", and the rows left out.
+fn name_syst_fields(elems: &mut Vec<Elem>) {
+    let rows: Vec<usize> = (0..elems.len().saturating_sub(1))
+        .filter(|&i| {
+            let k = &elems[i].kind;
+            k.starts_with('R') && k[1..].chars().all(|c| c.is_ascii_hexdigit())
+                && elems[i + 1].kind == "PACK"
+                && elems[i + 1].label.starts_with("*)")
+        })
+        .collect();
+    for &i in rows.iter().rev() {
+        elems.drain(i..i + 2);
+    }
+    let mut dudes = 0;
+    let mut probs = 0;
+    for el in elems.iter_mut() {
+        match (el.kind.as_str(), el.label.as_str()) {
+            ("DWRD", "'düde'=-1") => {
+                dudes += 1;
+                el.label = format!("Dude Types {dudes}='düde'");
+            }
+            ("R008", "Probs") => {
+                probs += 1;
+                el.label = if probs == 1 { "Dude Probabilities" } else { "Pers Probabilities" }.into();
+            }
+            ("DWRD", "prob") => el.label = "prob\n%".into(),
+            // its two bytes: types 136-143 first, then 128-135
+            ("PACK", "Asteroid Types=roidTypes2,roidTypes1") => {
+                el.label = "Asteroid Types 128-135/Asteroid Types 136-143=roidTypes2,roidTypes1".into()
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Templates written as text, one element a line: its four-character kind, a space, then its
+/// label, with ` | ` where a `TMPL` label's note starts. `== name` starts a template; `#` lines
+/// are comments.
+pub fn read_text(text: &str) -> Result<Vec<(String, Vec<Elem>)>, String> {
+    let mut out: Vec<(String, Vec<Elem>)> = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim_end();
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(name) = line.strip_prefix("== ") {
+            out.push((name.trim().to_string(), Vec::new()));
+            continue;
+        }
+        let kind: String = line.chars().take(4).collect();
+        if kind.chars().count() < 4 {
+            return Err(format!("line {}: {line:?} is too short for an element", n + 1));
+        }
+        let label = line.chars().skip(5).collect::<String>().replace(" | ", "\n");
+        let label = label.strip_prefix("| ").map(|note| format!("\n{note}")).unwrap_or(label);
+        let Some((_, elems)) = out.last_mut() else {
+            return Err(format!("line {}: an element before any `== name`", n + 1));
+        };
+        elems.push(Elem { label, kind });
+    }
+    Ok(out)
 }
 
 fn opt(label: &str, range: bool) -> Opt {

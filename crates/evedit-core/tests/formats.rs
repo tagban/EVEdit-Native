@@ -134,15 +134,18 @@ fn mac_resource_fork() {
 }
 
 #[test]
-fn ev_override_plugins_say_so() {
+fn ev_override_plugins_read_in_its_layouts() {
     let p = dir().join("evo.bin");
-    let mut f = nova_file(fork::write(&resources()).unwrap());
+    let mut rf = resources();
+    rf.resources[0].data = vec![0u8; 114]; // an EV Override ship
+    let mut f = nova_file(fork::write(&rf).unwrap());
     f.file_type = OsType::parse("Opïf");
     std::fs::write(&p, macbinary::write(&f)).unwrap();
     let doc = Document::open(&p).unwrap();
+    // the Finder type says whose it is, with no need to guess from its sizes
     assert_eq!(doc.layout, Layout::Override);
-    assert!(!doc.warnings.is_empty());
-    // no EV Override layouts yet: its ship shows as bytes; string lists still read
-    assert!(!doc.view(doc.find("shïp", 128, None).unwrap()).unwrap().template);
+    assert!(doc.warnings.is_empty(), "{:?}", doc.warnings);
+    let ship = doc.view(doc.find("shïp", 128, None).unwrap()).unwrap();
+    assert!(ship.template);
     assert!(doc.view(doc.find("STR#", 128, None).unwrap()).unwrap().template);
 }

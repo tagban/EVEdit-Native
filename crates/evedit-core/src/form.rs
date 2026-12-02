@@ -97,6 +97,7 @@ pub fn read(tree: &[Node], data: &[u8], id: i16) -> Form {
         packs: HashMap::new(),
         last_shown: false,
         stopped: false,
+        tail: false,
     };
     w.walk(tree, &Ctx::default());
     w.bits = None;
@@ -176,6 +177,8 @@ struct Walker<'a> {
     /// Whether the last field read was shown (options after a hidden one belong to nothing).
     last_shown: bool,
     stopped: bool,
+    /// Past a `TAIL`: the record may end between fields.
+    tail: bool,
 }
 
 fn be(d: &[u8]) -> u64 {
@@ -318,6 +321,7 @@ impl Walker<'_> {
                     }
                 }
                 Node::KeyIsId => self.key = Some(self.id as i64),
+                Node::Tail => self.tail = true,
                 Node::Unknown { code, label } => {
                     self.bits = None;
                     self.notes.push(format!(
@@ -386,10 +390,13 @@ impl Walker<'_> {
     /// The next `n` bytes, or `None` (and the form stops) if the record ends first.
     fn take(&mut self, n: usize) -> Option<&[u8]> {
         if self.pos + n > self.d.len() {
-            self.notes.push(format!(
-                "The record ends at byte {}, before its template does; the fields after that aren't shown.",
-                self.d.len()
-            ));
+            // past a TAIL, a record that ends between fields is a whole one from an earlier version
+            if !(self.tail && self.pos == self.d.len()) {
+                self.notes.push(format!(
+                    "The record ends at byte {}, before its template does; the fields after that aren't shown.",
+                    self.d.len()
+                ));
+            }
             self.stopped = true;
             return None;
         }

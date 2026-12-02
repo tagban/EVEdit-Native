@@ -26,6 +26,8 @@ Assistants such as Claude and Gemini can drive it too, through the same commands
   an answer a line out.
 - `app/`: the window. Tauri 2, plain HTML and JavaScript, the same JSON commands.
 - `third_party/resforge`: ResForge's EV Nova templates (MIT), which name every field.
+- `crates/evedit-core/templates/classic.tmpl`: EV Edit's own templates for Escape Velocity's and
+  EV Override's records, written from their Bibles.
 - `evfiles` comes from EVN-Native as a git dependency pinned to a commit (b982dfd, checked to
   build and pass every test with no local patch). Move the pin when EV Edit needs something
   newer. A local `.cargo/config.toml` patch builds against a checkout instead (see the README).
@@ -157,12 +159,23 @@ So any assistant can look up the formats in one place.
 - Link each field to its place in the Bibles in the library, for people.
 - The site's code lives in EVN-Native's `site/`; this repository gives it the JSON.
 
-### 6. EV and EV Override layouts
+### 6. EV and EV Override layouts (done)
 
-- Write templates for Escape Velocity's and EV Override's own record layouts, from their
-  Bibles, and check them on the owner's EV and EVO archives the way Nova's were checked.
-- Then their plug-ins open as forms in their own layouts, and their tables publish too.
-- Until then, `.evo` and `.ev` files (already ported to Nova's layouts) open as Nova plug-ins.
+- EV Edit's templates for both games' records (`templates/classic.tmpl`), written from their
+  Bibles and checked against classic EV-Edit's templates. A field the game counts from 0 (a
+  weapon's graphic, a mission's reward government) still names the record it means.
+- A plug-in opens in its game's layouts by its Finder type (`Mpïf`, `Opïf`), or else by its
+  records' sizes: a `.rez` has no type. Records both older games store alike go by the base
+  game, else Escape Velocity's.
+- Records from the games' earlier versions are shorter (EV 1.0's systems, EV Override 1.0's
+  ships and the rest): they read whole too.
+- Checked on Ambrosia's archive of unported plug-ins: 86,725 of 86,733 records in the EV
+  plug-ins and 15,076 of 15,087 in the EVO ones read whole; the rest are sizes no editor of
+  their game made (`EVEDIT_UNPORTED` runs it, in `tests/classic.rs`).
+- `evedit types --game ev` and `--game evo` give their type tables, for evedit.net to publish.
+- `.evo` and `.ev` files already ported to Nova's layouts stay Nova plug-ins, as before.
+- Making records (new, duplicate) and copying sprites in still work in Nova's layouts only: save
+  an EV or EV Override plug-in as an EVN-Native one first, which ports it.
 
 ### 7. HD frames in the game
 
@@ -278,4 +291,5 @@ The owner: "allow visual custom changes IE importing a picture for a planetary b
 
 - Once, relaunching the app came up blank and didn't quit; it opened fine after that. Not seen
   again. Watch for it.
-- EV and EV Override plug-ins in their own layouts show bytes until milestone 6.
+- A few records in Ambrosia's EV and EVO archives are sizes no editor of their game made (an
+  EV plug-in's 80-byte systems, 116-byte ships): they read with a note, their extra bytes shown.

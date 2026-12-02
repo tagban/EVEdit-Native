@@ -1,0 +1,957 @@
+# EV Edit's templates for Escape Velocity's and EV Override's own records: how a plug-in made for
+# those games stores its ships, systems and the rest, before it's ported to Nova's layouts.
+#
+# Written for EV Edit from the games' own descriptions of their records (Ambrosia's Escape
+# Velocity Resource Bible of 1996 and EV Override Resource Bible of 2001), checked against the
+# templates classic EV-Edit 2.3 and 3.2.1 shipped and against the records in the plug-ins of
+# Ambrosia's archive. The words are EV Edit's own, named as Nova's forms name the same fields.
+#
+# A line is one template element: its four-character kind, a space, then its label, as a TMPL
+# resource has them (see src/tmpl.rs). In a label, " | " starts the note under the field.
+# "== name" starts a template. A type both games store alike has one template; where they
+# differ, "ev:" and "evo:" name each game's own. Names with a dot are parts others include.
+#
+# IDs: most fields hold a resource's ID. Escape Velocity counts some from 0 instead (a weapon's
+# graphic, sound and ammo, a mission's reward government): those name their type with the ID the
+# first one has ('spïn' 200). Values that code a government count it from 0 too:
+# 10000 + 0 is gövt 128.
+#
+# EV Override's records grew in version 1.0.1 (a ship from 76 bytes to 114). EV Override reads
+# the shorter ones, and EV's, as they are: TAIL marks where a record may end.
+
+# --- systems ------------------------------------------------------------------------------------
+
+== sÿst.ev
+PNT  Position on Map
+R005 Hyperlinks
+RSID ='sÿst'
+CASE No link=-1
+R004 Nav Defaults
+RSID ='spöb' | F1 to F4: planets not listed here aren't seen by ships or on radar
+CASE None=-1
+R004 Dude Types
+DWRD ='düde' | a negative number is a fleet: -128 is flët 128
+CASE None=-1
+CASR Dude:=128..1127 'düde'
+CASR Fleet:=-128..-1127 ~128 'flët'
+R004 Dude Probabilities
+DWRD | %
+DWRD Average Ship Count | ±50%
+RSID Government='gövt'
+CASE Independent=-1
+DWRD Message Buoy | an entry of STR# 1000
+CASE None=-1
+DWRD Asteroids | 0 to 10
+DWRD Interference | 0 (none) to 100 (blind)
+# EV 1.0's systems end here or after the visibility bit: links 6 to 16 came in 1.0.2
+TAIL
+DWRD Visibility Bit | shown only while this mission bit is set; 1000 + a bit, while it's clear
+CASE Always shown=-1
+R00B Hyperlinks=6
+RSID ='sÿst'
+CASE No link=-1
+
+== ev:sÿst
+TMPL sÿst.ev
+
+== evo:sÿst
+TMPL sÿst.ev
+TAIL
+R004 Always Pers
+RSID ='përs' | a person always in this system
+CASE None=-1
+CASE None=0
+F010 Unused
+
+# --- stellar objects ----------------------------------------------------------------------------
+
+== spöb.ev
+PNT  Position in System | (0, 0) is the centre
+RSID Graphic='spïn' 300 | 0 to 63: its sprite, spïn 300 to 363
+LORV Flags
+CASE Can land=0x00000001
+CASE Commodity exchange=0x00000002
+CASE Outfitter=0x00000004
+CASE Shipyard=0x00000008
+CASE Station, not a planet=0x00000010
+CASE Uninhabited, no traffic control=0x00000020
+CASE Bar=0x00000040
+CASE Equipment: low price=0x00000100
+CASE Equipment: medium price=0x00000200
+CASE Equipment: high price=0x00000400
+CASE Metal: low price=0x00001000
+CASE Metal: medium price=0x00002000
+CASE Metal: high price=0x00004000
+CASE Luxury goods: low price=0x00010000
+CASE Luxury goods: medium price=0x00020000
+CASE Luxury goods: high price=0x00040000
+CASE Medical supplies: low price=0x00100000
+CASE Medical supplies: medium price=0x00200000
+CASE Medical supplies: high price=0x00400000
+CASE Industrial goods: low price=0x01000000
+CASE Industrial goods: medium price=0x02000000
+CASE Industrial goods: high price=0x04000000
+CASE Food: low price=0x10000000
+CASE Food: medium price=0x20000000
+CASE Food: high price=0x40000000
+RSID System='sÿst'
+DWRD Tech Level | ships and outfits of this tech level and lower are sold here
+R003 Special Techs
+DWRD | ships and outfits of exactly this tech level are sold here too
+RSID Government='gövt'
+CASE Independent=-1
+DWRD Minimum Legal Status | landing is refused below this record; negative: this evil is still let in
+RSID Custom Landscape='PICT'
+CASE Standard=-1
+RSID Custom Ambient Sound='snd '
+CASE None=-1
+RSID Defense Fleet Dude='düde'
+CASE None=-1
+DWRD Defense Ship Count | over 1000, in waves: the last digit is a wave's size, the rest less 1000 the whole fleet (1082 is four waves of two)
+
+== ev:spöb
+TMPL spöb.ev
+
+== evo:spöb
+TMPL spöb.ev
+TAIL
+F010 Unused
+
+# --- ships --------------------------------------------------------------------------------------
+
+== shïp.ev
+DWRD Cargo Capacity | tons; negative: no mass expansions can be bought
+DWRD Shield Strength
+DWRD Acceleration | 300 is average
+DWRD Top Speed | 300 is average
+DWRD Turn Rate | 1 is about 30° a second
+DWRD Fuel Capacity | 100 is one jump
+DWRD Available Space | tons free beside its own weapons
+DWRD Armor Strength | disabled when a third is left
+DWRD Shield Recharge Rate | frames for each 1% of shields; 30 is 1% a second
+R004 Weapons
+RSID ='wëap'
+CASE None=-1
+CASE None=0
+R004 Counts
+DWRD
+CASE None=-1
+R004 Ammo
+DWRD
+CASE None=-1
+DWRD Maximum Guns
+DWRD Maximum Turrets
+DWRD Tech Level | sold where the tech level is this or higher
+DLNG Cost | credits
+DWRD Death Delay | frames it breaks up before exploding; 60 and over, a big explosion
+R004 Turret Positions
+DWRD | pixels forward of the centre the turrets fire from, in turn; negative is aft
+DWRD Mass | tons: hyperspace days, the density scanner and the explosion's size
+DWRD Length | metres, shown in the ship's details
+DWRD Inherent AI | as an escort
+CASE Wimpy Trader=1
+CASE Brave Trader=2
+CASE Warship=3
+DWRD Crew Count | also what destroying it adds to the combat rating
+DWRD Availability Bit | sold only while this mission bit is set
+CASE Always=-1
+RSID Inherent Govt='gövt'
+CASE None=-1
+
+== ev:shïp
+TMPL shïp.ev
+
+== evo:shïp
+TMPL shïp.ev
+TAIL
+WORV Flags
+CASE Slow jumping (75%)=0x0001
+CASE Semi-fast jumping (125%)=0x0002
+CASE Fast jumping (150%)=0x0004
+CASE Player's ship regenerates fuel=0x0008
+CASE Disabled at 10% armor, not 33%=0x0010
+CASE Afterburner with an advanced combat rating=0x0020
+CASE Always has an afterburner=0x0040
+CASE Unguided shots fire from the gun x-offset=0x0080
+CASE Target display shows armor %=0x0100
+CASE Turrets' blind spot: front=0x1000
+CASE Turrets' blind spot: sides=0x2000
+CASE Turrets' blind spot: rear=0x4000
+DWRD Gun X Offset | pixels left and right of the centre unguided shots fire from
+R004 Outfits
+RSID ='oütf' | default outfits the player's ship comes with
+CASE None=-1
+CASE None=0
+R004 Outfit Counts
+DWRD
+DWRD Fuel Regeneration | frames for each unit of fuel
+DWRD Skill Variation | % its pilots' skill varies
+F010 Unused
+
+# --- weapons ------------------------------------------------------------------------------------
+
+== wëap.ev
+DWRD Reload | frames between shots; 30 is one a second
+DWRD Duration | frames a shot lasts; a beam's, frames it's shown
+DWRD Mass (Armor) Damage | with shields down, damage is this + energy damage / 4
+DWRD Energy (Shield) Damage | with shields up, damage is mass damage / 4 + this
+KWRD Guidance
+CASE Unguided=-1
+CASE Beam=0
+CASE Homing=1
+CASE Smart homing=2
+CASE Turreted beam=3
+CASE Turreted, unguided=4
+CASE Freefall bomb=5
+CASE Freeflight rocket=6
+CASE Front-quadrant turret=7
+CASE Rear-quadrant turret=8
+CASE Carried ship=99
+KEYB Beam=0,3
+DWRD Beam Length | pixels
+RSID Ammo Type='wëap' 128 | the weapon whose ammo it uses, counted from 0
+CASE Unlimited=-1
+CASR Fuel a shot:=-1000..-1999 ~0
+DWRD Beam Colour
+CASE Red=-2
+CASE Green=-3
+CASE Blue=-4
+CASE Cyan=-5
+CASE Magenta=-6
+CASE Yellow=-7
+CASE Magenta and red (3 pixels or wider)=-8
+CASE Yellow and green (3 pixels or wider)=-9
+CASE Cyan and blue (3 pixels or wider)=-10
+DWRD Inaccuracy | degrees
+RSID Sound='snd ' 200 | counted from 0: snd 200 is 0
+CASE Silent=-1
+DWRD Impact | negative: a tractor beam
+DWRD Explosion Type
+CASE None=-1
+CASE Small=0
+CASE Large=1
+CASE Huge=2
+DWRD Beam Width | pixels
+FWRD Unused
+KEYE
+KEYB Carried Ship=99
+DWRD Launch Speed | pixels a frame × 100
+RSID Ship='shïp'
+FWRD Unused
+DWRD Inaccuracy | degrees
+RSID Sound='snd ' 200 | counted from 0: snd 200 is 0
+CASE Silent=-1
+F008 Unused
+KEYE
+KEYB Shots=*
+DWRD Speed | pixels a frame × 100
+RSID Ammo Type='wëap' 128 | the weapon whose ammo it uses, counted from 0
+CASE Unlimited=-1
+CASR Fuel a shot:=-1000..-1999 ~0
+RSID Graphic='spïn' 200 | counted from 0: spïn 200 is 0
+DWRD Inaccuracy | degrees
+RSID Sound='snd ' 200 | counted from 0: snd 200 is 0
+CASE Silent=-1
+DWRD Impact | a missile's is 30
+DWRD Explosion Type
+CASE None=-1
+CASE Small=0
+CASE Large=1
+CASE Huge=2
+DWRD Proximity Radius | pixels; 0 needs a hit
+DWRD Blast Radius | pixels
+KEYE
+
+== ev:wëap
+TMPL wëap.ev
+WORV Flags
+CASE Graphic spins=0x0001
+CASE Second trigger=0x0002
+CASE Sound loops=0x0010
+CASE Decoys missiles=0x0020
+CASE All fire at once=0x0040
+CASE Blast doesn't hurt the player=0x0100
+
+== evo:wëap
+TMPL wëap.ev
+WORV Flags
+CASE Graphic spins=0x0001
+CASE Second trigger=0x0002
+CASE Cycling weapons start on the first=0x0004
+CASE Guided: not fired at fast ships=0x0008
+CASE Sound loops=0x0010
+CASE Decoys missiles=0x0020
+CASE All fire at once=0x0040
+CASE Ignores the ship's gun x-offset=0x0080
+CASE Blast doesn't hurt the player=0x0100
+CASE Small smoke trail=0x0200
+CASE Big smoke trail=0x0400
+CASE Smoke lasts longer=0x0800
+CASE Turret's blind spot: front=0x1000
+CASE Turret's blind spot: sides=0x2000
+CASE Turret's blind spot: rear=0x4000
+CASE Detonates at the end of its life=0x8000
+TAIL
+WORV Seeker Flags
+CASE Passes over asteroids=0x0001
+CASE Decoyed by asteroids=0x0002
+CASE Decoyed by flares=0x0004
+CASE Confused by interference=0x0008
+CASE Type I jamming, 50%=0x0010
+CASE Type II jamming, 50%=0x0020
+CASE Type III jamming, 50%=0x0040
+CASE Type IV jamming, 50%=0x0080
+CASE Type I jamming, 100%=0x0100
+CASE Type II jamming, 100%=0x0200
+CASE Type III jamming, 100%=0x0400
+CASE Type IV jamming, 100%=0x0800
+CASE Turns 30° a second faster=0x1000
+CASE Turns 60° a second faster=0x2000
+CASE Loses lock when the target isn't ahead=0x4000
+CASE May attack its own ship when jammed=0x8000
+DWRD Smoke Set | its smoke trail's cicn set
+DWRD Decay | frames for each point of strength a shot loses
+CASE None=-1
+F010 Unused
+
+# --- outfits ------------------------------------------------------------------------------------
+
+# what a modification's value is, by its type (the key before it)
+== oütf.value
+KEYB Weapon=1,3
+RSID Weapon='wëap'
+KEYE
+KEYB Cloak=17
+DWRD Screen Tint
+CASE Red=1
+CASE Green=2
+CASE Blue=3
+CASE Cyan=4
+CASE Magenta=5
+CASE Yellow=6
+KEYE
+KEYB Clean Record=21
+RSID Government='gövt'
+CASE All governments=-1
+KEYE
+KEYB Value=*
+DWRD Modifier Value | tons, points, jumps, days, frames or a bit, by the type
+KEYE
+
+# EV Override's jammers say how they jam (Escape Velocity ignores the value)
+== oütf.jam
+KEYB Jamming=10
+WORV Jamming
+CASE Weak type I=0x0001
+CASE Weak type II=0x0002
+CASE Weak type III=0x0004
+CASE Weak type IV=0x0008
+CASE Strong type I=0x0010
+CASE Strong type II=0x0020
+CASE Strong type III=0x0040
+CASE Strong type IV=0x0080
+KEYE
+
+# and the second modification's, EV Override's from 1.0.1 on
+== oütf.value2
+KEYB Jamming=10
+WORV Second Jamming
+CASE Weak type I=0x0001
+CASE Weak type II=0x0002
+CASE Weak type III=0x0004
+CASE Weak type IV=0x0008
+CASE Strong type I=0x0010
+CASE Strong type II=0x0020
+CASE Strong type III=0x0040
+CASE Strong type IV=0x0080
+KEYE
+KEYB Cloak=17
+DWRD Second Screen Tint
+CASE Red=1
+CASE Green=2
+CASE Blue=3
+CASE Cyan=4
+CASE Magenta=5
+CASE Yellow=6
+KEYE
+KEYB Clean Record=21
+RSID Second Government='gövt'
+CASE All governments=-1
+KEYE
+KEYB Value=*
+DWRD Second Modifier Value | tons, points, jumps, days, frames or a bit, by the type
+KEYE
+
+== oütf.head
+DWRD Availability Bit | sold only while this mission bit is set
+CASE Always=-1
+DWRD Mass | tons
+DWRD Tech Level | sold where the tech level is this or higher
+
+== oütf.tail
+DWRD Maximum | how many the player can have
+WORV Flags
+CASE Fixed gun=0x0001
+CASE Turret=0x0002
+CASE Stays when the ship is traded=0x0004
+DLNG Cost | credits
+
+== ev:oütf
+TMPL oütf.head
+KWRD Modification Type
+CASE Weapon=1
+CASE Cargo space=2
+CASE Ammunition=3
+CASE Shields=4
+CASE Shield recharge=5
+CASE Armor=6
+CASE Acceleration=7
+CASE Speed=8
+CASE Turn rate=9
+CASE Missile jammer=10
+CASE Escape pod=11
+CASE Fuel capacity=12
+CASE Density scanner=13
+CASE IFF (coloured radar)=14
+CASE Afterburner=15
+CASE Map=16
+CASE Cloaking device=17
+CASE Fuel scoop=18
+CASE Auto-refueller=19
+CASE Auto-eject=20
+CASE Clean legal record=21
+CASE Hyperspace speed=22
+CASE Hyperspace distance=23
+TMPL oütf.value
+TMPL oütf.tail
+
+== evo:oütf
+TMPL oütf.head
+KWRD Modification Type
+CASE Weapon=1
+CASE Cargo space=2
+CASE Ammunition=3
+CASE Shields=4
+CASE Shield recharge=5
+CASE Armor=6
+CASE Acceleration=7
+CASE Speed=8
+CASE Turn rate=9
+CASE Missile jammer=10
+CASE Escape pod=11
+CASE Fuel capacity=12
+CASE Density scanner=13
+CASE IFF (coloured radar)=14
+CASE Afterburner=15
+CASE Map=16
+CASE Cloaking device=17
+CASE Fuel scoop=18
+CASE Auto-refueller=19
+CASE Auto-eject=20
+CASE Clean legal record=21
+CASE Hyperspace speed=22
+CASE Hyperspace distance=23
+CASE Interference=24
+CASE Marines=25
+CASE Mission bit=26
+TMPL oütf.jam
+TMPL oütf.value
+DWRD Maximum | how many the player can have
+WORV Flags
+CASE Fixed gun=0x0001
+CASE Turret=0x0002
+CASE Stays when the ship is traded=0x0004
+CASE Can't be sold=0x0008
+CASE Removed after it's bought=0x0010
+DLNG Cost | credits
+TAIL
+KWRD Second Modification Type
+CASE None=-1
+CASE Cargo space=2
+CASE Shields=4
+CASE Shield recharge=5
+CASE Armor=6
+CASE Acceleration=7
+CASE Speed=8
+CASE Turn rate=9
+CASE Missile jammer=10
+CASE Escape pod=11
+CASE Fuel capacity=12
+CASE Density scanner=13
+CASE IFF (coloured radar)=14
+CASE Afterburner=15
+CASE Map=16
+CASE Cloaking device=17
+CASE Fuel scoop=18
+CASE Auto-refueller=19
+CASE Auto-eject=20
+CASE Clean legal record=21
+CASE Hyperspace speed=22
+CASE Hyperspace distance=23
+CASE Interference=24
+CASE Marines=25
+CASE Mission bit=26
+TMPL oütf.value2
+F010 Unused
+
+# --- dudes, fleets, governments ------------------------------------------------------------------
+
+== düde.ev
+DWRD AI Type
+CASE Wimpy Trader=1
+CASE Brave Trader=2
+CASE Warship=3
+CASE Interceptor=4
+R004 Ships
+RSID ='shïp'
+R004 Probs
+DWRD | %
+RSID Government='gövt'
+CASE Independent=-1
+WORV Booty | what boarding one of its ships gets; none, and boarders are repelled
+CASE Food=0x0001
+CASE Industrial goods=0x0002
+CASE Medical supplies=0x0004
+CASE Luxury goods=0x0008
+CASE Metal=0x0010
+CASE Equipment=0x0020
+CASE Money=0x0040
+DWRD Hail Info | added together: 1000 good prices, 2000 disasters, 4000 + n advice from STR# 7500 + n
+CASE Nothing=0
+CASE Good prices=1000
+CASE Disasters=2000
+CASE Good prices and disasters=3000
+
+== ev:düde
+TMPL düde.ev
+
+== evo:düde
+TMPL düde.ev
+TAIL
+R004 Ship Bits
+DWRD | each ship appears only while this mission bit is set
+CASE Always=-1
+F010 Unused
+
+== flët.ev
+RSID Lead Ship='shïp'
+R004 Escorts
+RSID ='shïp'
+R004 Mins
+DWRD
+R004 Maxes
+DWRD
+RSID Government='gövt'
+CASE None=-1
+DWRD Link System
+CASE Any system=-1
+CASR System:=128..1127 'sÿst'
+CASR A government's system:=10000..10127 ~128 'gövt'
+CASR An ally's system:=15000..15127 ~128 'gövt'
+CASR Any but a government's system:=20000..20127 ~128 'gövt'
+CASR An enemy's system:=25000..25127 ~128 'gövt'
+
+== ev:flët
+TMPL flët.ev
+TAIL
+F012 Unused
+
+== evo:flët
+TMPL flët.ev
+TAIL
+DWRD Appearance Bit | appears only while this mission bit is set (not when a dude names it)
+CASE Always=-1
+F010 Unused
+
+== gövt.body
+RSID Ally='gövt'
+CASE None=-1
+RSID Enemy='gövt'
+CASE None=-1
+DWRD Crime Tolerance | the evil the player can do before its warships attack
+DWRD Smuggle Penalty
+DWRD Disable Penalty
+DWRD Board Penalty
+DWRD Kill Penalty
+DWRD Shoot Penalty | not used
+DWRD Initial Legal Record | 0 is clean; good is positive
+
+== ev:gövt
+FWRD Unused
+WORV Flags
+CASE Xenophobic: warships attack all but allies=0x0001
+CASE Nosy: attacks a criminal player anywhere=0x0002
+CASE Always attacks the player=0x0004
+CASE Never attacks the player=0x0008
+CASE Warships retreat below 25% shields=0x0010
+CASE Ignored by good samaritans=0x0020
+CASE Pers ships act as if they used an escape pod=0x0100
+CASE Warships take bribes=0x0200
+CASE Can't be hailed=0x0400
+CASE Ships start disabled (derelicts)=0x0800
+CASE Warships plunder before destroying=0x1000
+CASE Freighters take bribes=0x2000
+CASE Planets take bribes=0x4000
+CASE Greedy: bribes cost more, planets always take them=0x8000
+TMPL gövt.body
+
+== evo:gövt
+WORV Inherent Jamming
+CASE Weak type I=0x0001
+CASE Weak type II=0x0002
+CASE Weak type III=0x0004
+CASE Weak type IV=0x0008
+CASE Strong type I=0x0010
+CASE Strong type II=0x0020
+CASE Strong type III=0x0040
+CASE Strong type IV=0x0080
+CASE Freighters have half=0x0100
+WORV Flags
+CASE Xenophobic: warships attack all but allies=0x0001
+CASE Nosy: attacks a criminal player anywhere=0x0002
+CASE Always attacks the player=0x0004
+CASE Warships retreat below 25% shields=0x0010
+CASE Ignored by good samaritans=0x0020
+CASE Never attacks the player, can't be hit by them=0x0040
+CASE Pers ships act as if they used an escape pod=0x0100
+CASE Warships take bribes=0x0200
+CASE Can't be hailed=0x0400
+CASE Ships start disabled (derelicts)=0x0800
+CASE Warships plunder before destroying=0x1000
+CASE Freighters take bribes=0x2000
+CASE Planets take bribes=0x4000
+CASE Greedy: bribes cost more, planets always take them=0x8000
+TMPL gövt.body
+TAIL
+F010 Unused
+
+# --- missions -----------------------------------------------------------------------------------
+
+== mïsn.ev
+DWRD Available At
+CASE Any inhabited stellar=-1
+CASR Stellar:=128..1627 'spöb'
+CASR A stellar next to a system:=5000..5999 ~128 'sÿst'
+CASR A government's stellar:=10000..10127 ~128 'gövt'
+CASR An ally's stellar:=15000..15127 ~128 'gövt'
+CASR Any but a government's stellar:=20000..20127 ~128 'gövt'
+CASR An enemy's stellar:=25000..25127 ~128 'gövt'
+DWRD Availability Bit | offered only while this mission bit is set; 1000 + a bit, while it's clear
+CASE Always=-1
+TMPL mïsn.where
+DWRD Min Legal Record | 0 ignores it; positive, at least this good; negative, at least this evil
+CASE Any=0
+CASE Dominated this stellar=-32000
+CASE Dominated any stellar=-32001
+DWRD Min Combat Rating
+CASE Any=-1
+DWRD Available Random | % of the times the player arrives
+DWRD Travel To
+CASE None=-1
+CASE Random inhabited stellar=-2
+CASE Random uninhabited stellar=-3
+CASR Stellar:=128..1627 'spöb'
+CASR A government's stellar:=10000..10127 ~128 'gövt'
+CASR An ally's stellar:=15000..15127 ~128 'gövt'
+CASR Any but a government's stellar:=20000..20127 ~128 'gövt'
+CASR An enemy's stellar:=25000..25127 ~128 'gövt'
+DWRD Return To
+CASE None=-1
+CASE Random inhabited stellar=-2
+CASE Random uninhabited stellar=-3
+CASE Where it was accepted=-4
+CASR Stellar:=128..1627 'spöb'
+CASR A government's stellar:=10000..10127 ~128 'gövt'
+CASR An ally's stellar:=15000..15127 ~128 'gövt'
+CASR Any but a government's stellar:=20000..20127 ~128 'gövt'
+CASR An enemy's stellar:=25000..25127 ~128 'gövt'
+DWRD Cargo Type | 0 to 5 the standard ones
+CASE None=-1
+CASE Random standard cargo=1000
+DWRD Cargo Quantity | tons; -2 and below, that many ±50%
+CASE None=-1
+DWRD Cargo Pickup
+CASE None=-1
+CASE At the start=0
+CASE At Travel To=1
+CASE Boarding the special ship=2
+DWRD Cargo Dropoff
+CASE None=-1
+CASE At Travel To=0
+CASE At Return To=1
+RSID Illegal To='gövt' | its ships, and any but its enemies', fine the player who's scanned with it
+CASE None=-1
+WFLG Fails If Scanned
+DLNG Pay Value | credits
+CASE Nothing=0
+CASR Clean record with:=-10128..-10255 ~128 'gövt'
+CASR An outfit:=-20128..-20255 ~128 'oütf'
+CASR An outfit at the start:=-30128..-30255 ~128 'oütf'
+DWRD Special Ship Count
+CASE None=-1
+DWRD Special Ship System
+CASE Where it was accepted=-1
+CASE Random system=-2
+CASE Travel To's system=-3
+CASE Return To's system=-4
+CASE Next to where it was accepted=-5
+CASE Following the player=-6
+CASR System:=128..1127 'sÿst'
+CASR A government's system:=10000..10127 ~128 'gövt'
+CASR An ally's system:=15000..15127 ~128 'gövt'
+CASR Any but a government's system:=20000..20127 ~128 'gövt'
+CASR An enemy's system:=25000..25127 ~128 'gövt'
+RSID Special Ship Dude='düde' | a dude of single ships, not fleets
+CASE None=-1
+DWRD Special Ship Goal
+CASE None=-1
+CASE Destroy all=0
+CASE Disable all=1
+CASE Board=2
+CASE Escort (keep them alive)=3
+CASE Observe (be in their system)=4
+CASE Rescue (they start disabled; board them)=5
+CASE Chase off (destroy or scare away)=6
+DWRD Special Ship Behavior
+CASE Normal=-1
+CASE Attack the player=0
+CASE Protect the player=1
+CASE Jump in together=9
+CASE Jump in and attack the player=10
+CASE Jump in and protect the player=11
+RSID Ship Name STR#='STR#'
+CASE Normal names=-1
+DWRD Completion Bit | set on success; 1000 + a bit, cleared
+CASE None=-1
+RSID Comp Reward Govt='gövt' 128 | counted from 0; failing costs half the reward with it
+CASE None=-1
+DWRD Comp Legal Reward
+DWRD Failure Bit | set on failure; 1000 + a bit, cleared
+CASE None=-1
+RSID Briefing Text='dësc'
+CASE None=-1
+RSID Quick Brief Text='dësc'
+CASE None=-1
+RSID Load Cargo Text='dësc'
+CASE None=-1
+RSID Drop Cargo Text='dësc'
+CASE None=-1
+RSID Completion Text='dësc'
+CASE None=-1
+RSID Failure Text='dësc'
+CASE None=-1
+DWRD Time Limit | days
+CASE None=-1
+WFLG Can Abort
+FWRD Unused
+DWRD Unavailability Bit | offered only while this mission bit is clear
+CASE Ignored=-1
+DWRD Auxiliary Ship Count
+CASE None=-1
+RSID Auxiliary Ship Dude='düde'
+CASE None=-1
+DWRD Auxiliary Ship System
+CASE The player's system=-1
+CASE Travel To's system=-2
+CASE Return To's system=-3
+CASR System:=128..1127 'sÿst'
+CASR A system or one next to it:=5000..5999 ~128 'sÿst'
+CASR A government's system:=10000..10127 ~128 'gövt'
+CASR A government's or an ally's system:=15000..15127 ~128 'gövt'
+CASR Any but a government's system:=20000..20127 ~128 'gövt'
+CASR An enemy's system:=25000..25127 ~128 'gövt'
+DWRD Completion Bit 2 | set on success; 1000 + a bit, cleared
+CASE None=-1
+
+== mïsn.flags
+CASE Aborts when accepted=0x0001
+CASE No red arrows on the map=0x0002
+CASE Can't be refused=0x0004
+CASE Auxiliary ships come back=0x0010
+CASE Takes back a pre-paid outfit on failure=0x0020
+CASE Aborting costs 5× the legal reward=0x0040
+CASE Penalty for dumping its cargo (not used)=0x0080
+CASE Green arrow on the map in the briefing=0x0100
+
+== ev:mïsn
+TMPL mïsn.ev
+WORV Flags
+TMPL mïsn.flags
+CASE Offered first in the bar=0x1000
+
+== evo:mïsn
+TMPL mïsn.ev
+WORV Flags
+TMPL mïsn.flags
+CASE Arrows for both Travel To and Return To=0x0200
+CASE Offered first in the bar=0x1000
+CASE Not for a freighter (AI 1 or 2)=0x2000
+CASE Not for a warship (AI 3 or 4)=0x4000
+TAIL
+DWRD Completion Bit 3 | set on success; 1000 + a bit, cleared
+CASE None=-1
+DWRD Completion Bit 4 | set on success; 1000 + a bit, cleared
+CASE None=-1
+DWRD Failure Bit 2 | set on failure; 1000 + a bit, cleared
+CASE None=-1
+RSID Refuse Text='dësc'
+CASE None=-1
+DWRD Required Ship Type
+CASE Any=-1
+CASE Any=0
+CASR Flying:=128..255 'shïp'
+CASR Not flying:=1128..1255 ~128 'shïp'
+CASR Flying a ship of government:=2128..2255 ~128 'gövt'
+CASR Not flying a ship of government:=3128..3255 ~128 'gövt'
+DWRD Refusal Bit | set when it's refused
+CASE None=-1
+DWRD Acceptance Bit | set when it's accepted
+CASE None=-1
+F010 Unused
+
+== ev:mïsn.where
+DWRD Offered From
+CASE Mission computer=0
+CASE Bar=1
+CASE Both=2
+
+== evo:mïsn.where
+DWRD Offered From
+CASE Mission computer=0
+CASE Bar=1
+CASE A ship (its përs)=2
+
+# --- persons ------------------------------------------------------------------------------------
+
+== përs.ev
+DWRD Link System
+CASE Any system=-1
+CASR System:=128..1127 'sÿst'
+CASR A government's system:=10000..10127 ~128 'gövt'
+CASR An ally's system:=15000..15127 ~128 'gövt'
+CASR Any but a government's system:=20000..20127 ~128 'gövt'
+CASR An enemy's system:=25000..25127 ~128 'gövt'
+RSID Government Affiliation='gövt'
+CASE Independent=-1
+DWRD AI Type
+CASE Wimpy Trader=1
+CASE Brave Trader=2
+CASE Warship=3
+CASE Interceptor=4
+DWRD Aggression (attack at)
+CASE Far=1
+CASE Medium=2
+CASE Near=3
+DWRD Retreat Shield Level | %
+RSID Ship Type='shïp'
+R004 Weapons
+RSID ='wëap' | added to the ship's own; a negative count takes its own away
+CASE None=-1
+CASE None=0
+R004 Counts
+DWRD
+R004 Ammo
+DWRD
+DLNG Credits Carried | ±25%
+DWRD Shield Modifier | % of the ship's own
+DWRD Availability Bit | appears only while this mission bit is set
+CASE Always=-1
+DWRD Comm Quote | an entry of STR# 7100
+CASE None=-1
+DWRD Hail Quote | an entry of STR# 7101
+CASE None=-1
+RSID Link Mission='mïsn' | offered when it's hailed or boarded
+CASE None=-1
+WORV Flags
+CASE Holds a grudge=0x0001
+CASE Uses an escape pod=0x0002
+CASE Hail quote only when it has a grudge=0x0004
+CASE Hail quote only when it likes the player=0x0008
+CASE Hail quote only when it attacks=0x0010
+CASE Hail quote only when disabled=0x0020
+CASE Becomes the mission's special ship=0x0040
+CASE Quote only once=0x0080
+CASE Gone after its mission is accepted=0x0100
+CASE Mission offered when boarded, not hailed=0x0200
+CASE No quote while its mission isn't offered=0x0400
+CASE Leaves after its mission is accepted=0x0800
+CASE Not offered to a wimpy freighter=0x1000
+CASE Not offered to a beefy freighter=0x2000
+CASE Not offered to a warship=0x4000
+CASE Disaster news when hailed=0x8000
+
+== ev:përs
+TMPL përs.ev
+
+== evo:përs
+TMPL përs.ev
+TAIL
+F010 Unused
+
+# --- the rest -----------------------------------------------------------------------------------
+
+== öops.ev
+DWRD Affected Stellar
+CASE Any planet or station=-1
+CASE None (news only)=-2
+CASR Stellar:=128..1627 'spöb'
+DWRD Affected Commodity
+CASE Food=0
+CASE Industrial goods=1
+CASE Medical supplies=2
+CASE Luxury goods=3
+CASE Metal=4
+CASE Equipment=5
+DWRD Price Change | credits; negative lowers it
+DWRD Duration | days
+DWRD Frequency | % a day
+DWRD Activation Bit | always on while this mission bit is set
+CASE None=-1
+
+== ev:öops
+TMPL öops.ev
+
+== evo:öops
+TMPL öops.ev
+TAIL
+F010 Unused
+
+== nëbu
+PNT  Position | on the map at its normal zoom, the picture's top left
+PNT  Size | on the map at its normal zoom
+
+== jünk
+RSID Sold At='spöb'
+RSID Bought At='spöb'
+CASE Nowhere=-1
+DWRD Base Price
+WORV Flags
+CASE Multiplies in the cargo bay=0x0001
+
+== spïn
+RSID Sprite='PICT'
+RSID Mask='PICT'
+DWRD Frame Width | pixels, a multiple of 8
+DWRD Frame Height | pixels
+DWRD Frames Across
+DWRD Frames Down
+
+== spït
+DWRD Sprite Count | for the progress bar as the game starts
+
+== dsïg
+DWRD ID Code
+
+== dësc
+CSTR Text
+
+== evo:dëqt
+DWRD Movie | the QuickTime movie with the mission text of the same ID
+CASE Before the text=0
+CASE After the text=1
+CASE Instead of the text=2
+
+== evo:yëä®
+DWRD Year Offset | years added to the starting date
+TAIL
+F010 Unused

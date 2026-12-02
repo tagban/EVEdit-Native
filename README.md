@@ -5,7 +5,9 @@ A plug-in editor for Escape Velocity, EV Override and EV Nova, part of
 
 - Opens a plug-in in any form it comes in: `.rez`, `.evn`/`.evo`/`.ev`, or a Mac plug-in (its
   own resource fork, MacBinary, BinHex or AppleDouble). Saves it in the same form.
-- Shows each resource as a form, its fields named from ResForge's EV Nova templates.
+- Shows each resource as a form, its fields named from ResForge's EV Nova templates, and an
+  Escape Velocity or EV Override plug-in in that game's own layouts, from EV Edit's templates.
+  Its Finder type (`Mpïf`, `Opïf`) says whose it is, or else the sizes of its records do.
 - Every change can be undone. Nothing is written until you save.
 - Sprites play, go out as PNG sheets and come back from them, change colour, and get HD frames
   for big screens. Ships, weapons and sprites copy in from other plug-ins, credited.

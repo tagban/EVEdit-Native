@@ -11,7 +11,7 @@
 //! that pick it.
 
 use crate::form::{reference, reference_base};
-use crate::tmpl::{FieldDef, KeyMatch, Kind, ListCount, Node, Templates};
+use crate::tmpl::{FieldDef, KeyMatch, Kind, ListCount, Node};
 use crate::types::{self, Layout};
 use serde_json::{Map, Value, json};
 
@@ -41,7 +41,8 @@ pub fn describe(layout: Layout) -> Value {
         "game": layout.name(),
         "about": match layout {
             Layout::Nova => "EV Nova's resource types, from ResForge's Nova templates (MIT) as EV Edit reads them",
-            Layout::Override | Layout::Classic => "This game's own record layouts aren't written yet: only the types every game shares are listed. Its plug-ins can be ported to Nova's layouts",
+            Layout::Override => "EV Override's resource types in its own layouts, from EV Edit's templates written from its Resource Bible. Its plug-ins can be ported to Nova's layouts",
+            Layout::Classic => "Escape Velocity's resource types in its own layouts, from EV Edit's templates written from its Resource Bible. Its plug-ins can be ported to Nova's layouts",
         },
         "conventions": conventions(),
         "types": out,
@@ -50,10 +51,7 @@ pub fn describe(layout: Layout) -> Value {
 
 /// The resource types a game's table has.
 pub fn kinds(layout: Layout) -> Vec<String> {
-    let mut v: Vec<String> = match layout {
-        Layout::Nova => Templates::nova().names().into_iter().filter(|n| n.chars().count() == 4).map(String::from).collect(),
-        Layout::Override | Layout::Classic => Vec::new(),
-    };
+    let mut v: Vec<String> = types::templates(layout).names().into_iter().filter(|n| n.chars().count() == 4).map(String::from).collect();
     for k in ["STR#", "STR "] {
         if !v.iter().any(|x| x == k) {
             v.push(k.into());
@@ -91,6 +89,10 @@ struct Describer {
     /// The bit unit being filled: its size in bits, bits used, its offset.
     bits: Option<(u8, u8, Option<usize>)>,
     packs: std::collections::HashMap<String, std::collections::VecDeque<String>>,
+    /// The label of the repeat being described, as forms number its fields ("Weapons 1").
+    repeat: Option<String>,
+    /// A `TAIL` was noted: a type that grew twice (EV's systems, then EV Override's) says it once.
+    tail: bool,
 }
 
 impl Describer {
@@ -138,12 +140,18 @@ impl Describer {
                     self.bits = None;
                     let at = *off;
                     let mut item = Some(0);
+                    let outer = self.repeat.replace(label.clone());
                     let fields = self.seq(body, &mut item);
+                    self.repeat = outer;
                     self.bits = None;
                     *off = match (at, item) {
                         (Some(a), Some(s)) => Some(a + s * count),
                         _ => None,
                     };
+                    // a repeat of display rows only (ResForge's PACKs) has no fields of its own
+                    if fields.is_empty() && item == Some(0) {
+                        continue;
+                    }
                     out.push(json!({
                         "repeat": label,
                         "offset": at,
@@ -204,6 +212,11 @@ impl Describer {
                     out.push(json!({"keyed": list, "offset": at}));
                 }
                 Node::KeyIsId => out.push(json!({"note": "the sections below go by the resource's own ID"})),
+                Node::Tail if !self.tail => {
+                    self.tail = true;
+                    out.push(json!({"note": "a record may end before any field below: the game's earlier versions made shorter ones"}));
+                }
+                Node::Tail => {}
                 Node::Unknown { code, label } => {
                     *off = None;
                     out.push(json!({"unread": code, "label": label}));
@@ -220,6 +233,9 @@ impl Describer {
         }
         if let Some(p) = self.packs.get_mut(name).and_then(|q| q.pop_front()) {
             p
+        } else if let Some(rl) = self.repeat.as_ref().filter(|rl| !rl.is_empty() && !name.contains('*')) {
+            // a repeat's field, as forms label it without its number
+            rl.clone()
         } else if !name.is_empty() && !(name.starts_with('\'') && name.chars().count() == 6) {
             name.clone()
         } else if !self.heading.is_empty() {
