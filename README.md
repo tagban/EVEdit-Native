@@ -19,8 +19,9 @@ The plan is in [docs/PLAN.md](docs/PLAN.md).
 ## Building
 
 You need Rust 1.85 or later. EV Edit reads and writes files with EVN-Native's `evfiles` library,
-a git dependency. Until that library is on GitHub, point Cargo at a local checkout of
-EVN-Native in `.cargo/config.toml` (it's ignored by git):
+a git dependency pinned to a commit of [EVN-Native](https://github.com/tagban/EVN-Native); Cargo
+fetches it on the first build. To build against a local checkout of EVN-Native instead (to work
+on both at once), patch it in `.cargo/config.toml`, which git ignores:
 
 ```toml
 [patch."https://github.com/tagban/EVN-Native"]

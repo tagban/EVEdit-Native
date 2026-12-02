@@ -8,9 +8,9 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-# EVN-Native's plug-in file library (rez, resource forks, MacBinary, BinHex, AppleDouble, .evn).
-# Until it's on GitHub, .cargo/config.toml patches this to a local EVN-Native checkout (README.md).
-evfiles = { git = "https://github.com/tagban/EVN-Native", branch = "main" }
+# EVN-Native's plug-in file library (rez, resource forks, MacBinary, BinHex, AppleDouble, .evn),
+# pinned to a commit. To build against a local EVN-Native checkout instead, see README.md.
+evfiles = { git = "https://github.com/tagban/EVN-Native", rev = "b982dfddf89069b498e141168c30f1ef202c6f05" }
 evedit-core = { path = "crates/evedit-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

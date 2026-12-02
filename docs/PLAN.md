@@ -26,9 +26,10 @@ Assistants such as Claude and Gemini can drive it too, through the same commands
   an answer a line out.
 - `app/`: the window. Tauri 2, plain HTML and JavaScript, the same JSON commands.
 - `third_party/resforge`: ResForge's EV Nova templates (MIT), which name every field.
-- `evfiles` comes from EVN-Native as a git dependency. Until EVN-Native's `crates/evfiles` is on
-  GitHub, `.cargo/config.toml` points at a local checkout (see the README). Once it's pushed, pin
-  a commit. A crate of its own is only worth it if a third program needs it.
+- `evfiles` comes from EVN-Native as a git dependency pinned to a commit (b982dfd, checked to
+  build and pass every test with no local patch). Move the pin when EV Edit needs something
+  newer. A local `.cargo/config.toml` patch builds against a checkout instead (see the README).
+  A crate of its own is only worth it if a third program needs it.
 
 ## Milestones
 
