@@ -63,14 +63,61 @@ Assistants such as Claude and Gemini can drive it too, through the same commands
 - **Themes.** Black or white, with one orange accent. Auto follows the system; Dark and Light
   are a click away in the bar.
 
-### 3. Assistants: MCP and an assistant in the window
+### 3. The sprite spinner
+
+The owner: "Within EVEDIT, we also want a sprite spinner that helps take art and spin it
+appropriately for the ships to use. For each Override, Original, and Nova."
+
+One picture of a ship from straight above, facing up, becomes the frames the game turns it
+with, packed the way that game reads them. Checked against each game's own data and `evfiles`:
+
+- **Frames turn clockwise from facing up**, a full turn over the frame count (10° each for 36).
+  Nova's ships, and the EV and EV Override TCs ported to Nova, all run this way.
+- **EV Nova:** ships take 36 frames a turn, the biggest 64, in 1, 3 or 6 sets (banking,
+  folding, animation), square frames from 24 to 192 pixels. The frames are an `rlëD`; the
+  ship's `shän` names it (Base Sprite, Base Set Count, Base Frame Size, Frames Per Rotation).
+  Weapons and other objects use a `spïn`.
+- **Escape Velocity and EV Override:** a ship's sprite is a `PICT` of 6 × 6 frames, row by row,
+  with a mask `PICT` the same size, black where the ship shows. The ship's `spïn` (128-191)
+  names both, with the frame size and the grid. Of the 3,207 ship `spïn`s in the archive's EV
+  plug-ins, 3,183 are 6 × 6; of the 543 in EV Override's, 538. Frame sizes run 16 to 200, nearly
+  all a multiple of 8, as the Bibles ask.
+- **The camera.** EV and EV Override ships are seen from straight above: a long ship is as long
+  facing up as facing right (median 1.0 over 160 EV and 116 EV Override ships). Nova's are
+  rendered from a tilted camera: facing up they're about three quarters as long (median 0.745
+  over 19 long ships in Nova Ships 1 and 2). So for Nova the turned frames are squashed top to
+  bottom by 0.75, the look of Nova's own ships; `squash` 1 turns that off.
+- **Size.** Art keeps its own size, pixel for pixel facing up, unless it's too big to turn in
+  the frame; then it's made smaller to fit. Left out, the frame is what the art needs (a
+  multiple of 8, up to 128). A picture with no see-through parts loses its background colour.
+
+Done:
+
+- `evedit spin`, the `spin` JSON command and the `spin` MCP tool. A Nova ship gets an `rlëD` and
+  its `shän` (made if it has none, its other layers left alone, with notes about the layers
+  drawn for the old art and the extra-set flags turned off); a `spïn` for anything else. An EV
+  or EV Override ship gets the sprite `PICT`, the mask `PICT` and its `spïn`. One undoable step.
+  `--preview` only shows the frames.
+- Checked on Nova's own ships: the spun frames' areas match the game's (4,142 pixels against
+  4,117 for a 128-pixel ship), and facing up, squashing by 0.75 matches Nova's frames best.
+
+Next:
+
+- **Spin Art in the window**: pick a picture, see the frames turn, pick the ship, done.
+- **Sets**: banking frames (three sets) from three pictures, and engine-glow and lights layers
+  spun with the ship so they stay lined up.
+- **From a 3D model**: a model (OBJ or glTF) rendered with a light that stays put, as the
+  games' own ships were made, at each game's camera. That needs a renderer: our own, or a
+  crate the owner clears.
+
+### 4. Assistants: MCP and an assistant in the window
 
 So people can get creative with Claude, Gemini and others.
 
 - **`evedit mcp`** (done): an MCP server over the same JSON commands, on standard input and
   output. Tools: open, summary, read, set, rename, undo, redo, types, sprite (a picture the
-  assistant sees), set_sprite, adjust_sprite, make_hd, set_hd, hd, remove_hd, copy_from, close,
-  and save and save_as, marked for use only when the person asks. Resources: each game's type
+  assistant sees), set_sprite, adjust_sprite, make_hd, set_hd, hd, remove_hd, copy_from, spin,
+  close, and save and save_as, marked for use only when the person asks. Resources: each game's type
   table, the conventions, and each open plug-in's summary. No new libraries: the protocol is
   written out in `crates/evedit/src/mcp.rs`.
 - **Next: the window as the server.** Today `evedit mcp` edits its own copy of a file. The window
@@ -82,11 +129,12 @@ So people can get creative with Claude, Gemini and others.
   takes it back.
 - **What they can do.** Write missions and descriptions in a plug-in's voice. Balance ships and
   weapons from the numbers. Build a new ship from a description. Recolour a sprite, make HD
-  frames, or, with an image model, draw new frames for a sheet laid out like the export.
+  frames, or, with an image model, draw a ship from above and spin it, or draw new frames for a
+  sheet laid out like the export.
 - **What they can't.** Save without the person, publish ever, or reach files the person didn't
   open.
 
-### 4. The type tables as the source of truth on evedit.net
+### 5. The type tables as the source of truth on evedit.net
 
 So any assistant can look up the formats in one place.
 
@@ -97,14 +145,14 @@ So any assistant can look up the formats in one place.
 - Link each field to its place in the Bibles in the library, for people.
 - The site's code lives in EVN-Native's `site/`; this repository gives it the JSON.
 
-### 5. EV and EV Override layouts
+### 6. EV and EV Override layouts
 
 - Write templates for Escape Velocity's and EV Override's own record layouts, from their
   Bibles, and check them on the owner's EV and EVO archives the way Nova's were checked.
 - Then their plug-ins open as forms in their own layouts, and their tables publish too.
 - Until then, `.evo` and `.ev` files (already ported to Nova's layouts) open as Nova plug-ins.
 
-### 6. HD frames in the game
+### 7. HD frames in the game
 
 - EVN-Native draws a sprite's `hd/` sheet when the game is shown at a zoom of 2 or more. That's
   engine work on EVN-Native's side, after its M3.
@@ -113,7 +161,7 @@ So any assistant can look up the formats in one place.
 - HD frames of the game's own art are still Ambrosia's art: they need the same permission as the
   game's data before they're posted.
 
-### 7. New plug-ins and total conversions
+### 8. New plug-ins and total conversions
 
 - Start a plug-in on a base game (Nova, EV Override, Escape Velocity, or a TC). Pick free IDs.
 - Make a TC: start from a base game's data, change what you like, and package its Nova Files.
@@ -121,20 +169,20 @@ So any assistant can look up the formats in one place.
   IDs that point at them.
 - Play-test: hand the plug-in to EVN-Native's launcher and play it.
 
-### 8. Saving in other forms
+### 9. Saving in other forms
 
 - Save As `.evn` from any form, so any plug-in can keep HD frames and credits.
 - Export to the original forms: a Mac resource fork (MacBinary or a file with a fork), and a
   `.rez` for Windows Nova.
 
-### 9. Publish to evedit.net
+### 10. Publish to evedit.net
 
 - Each install makes a signing key, tied to a nickname. Only that key posts new versions of a
   plug-in it published. The server is EVN-Native's `site/api`.
 - Credits from Copy In go into the plug-in's page. When `evfiles` gets a `credits` field in
   `plugin.json`, `credits.json` moves there (an EVN-Native change).
 
-### 10. Windows, Linux, and the browser
+### 11. Windows, Linux, and the browser
 
 - Builds for Windows and Linux. The window has nothing macOS-only but the Mac resource fork,
   which other systems open as MacBinary, BinHex or AppleDouble.
@@ -144,5 +192,5 @@ So any assistant can look up the formats in one place.
 
 - Once, relaunching the app came up blank and didn't quit; it opened fine after that. Not seen
   again. Watch for it.
-- HD frames need an `.evn` (milestone 8 adds Save As `.evn`).
-- EV and EV Override plug-ins in their own layouts show bytes until milestone 5.
+- HD frames need an `.evn` (milestone 9 adds Save As `.evn`).
+- EV and EV Override plug-ins in their own layouts show bytes until milestone 6.

@@ -107,6 +107,8 @@ fn tools() -> Vec<Value> {
             schema(with(res(), &[("scale", i("2, 3 or 4")), picture()[0].clone(), picture()[1].clone()]), &["type", "id", "scale"]), false),
         ("hd", "A sprite's HD sheet at a scale, as a picture.", schema(with(res(), &[("scale", i("2, 3 or 4"))]), &["type", "id", "scale"]), true),
         ("remove_hd", "Removes a sprite's HD frames at a scale. An undoable step.", schema(with(res(), &[("scale", i("2, 3 or 4"))]), &["type", "id", "scale"]), false),
+        ("spin", "The sprite spinner: turns top-down art (a ship facing up, on a clear or plain background) into the frames a ship needs, 36 turning clockwise from up (Nova also takes 64), and packs them the way the open plug-in's game reads them: Nova an rlëD and the ship's shän (or a spïn), EV and EV Override a PICT sheet, its mask and the spïn. With preview it only shows the frames. An undoable step.",
+            schema(with(doc_only(), &[picture()[0].clone(), picture()[1].clone(), ("ship", i("The ship's ID: its shän (Nova) or spïn (EV, EV Override, 128-191) gets the frames")), ("spin", i("Or a spïn's ID, for a weapon or other object")), ("sprite", i("The ID for the frames' resource (rlëD, or PICT in EV and EV Override)")), ("mask", i("EV and EV Override: the mask PICT's ID (default: sprite + 1)")), ("frames", i("Frames a turn: 36 (default) or 64 (Nova's big ships)")), ("size", i("A frame's side in pixels, a multiple of 8 for EV and EV Override (default: what the art needs at its own size, up to 128; bigger art is made smaller to fit)")), ("squash", n("How much shorter a ship facing up looks than facing sideways: Nova's camera is tilted (0.75, its default), EV and EV Override look straight down (1). Give art drawn straight from above")), ("preview", b("Only show the frames; change nothing")), ("game", s("With preview: nova (default), override or ev, for the squash"))]), &[]), false),
         ("copy_from", "Copies a resource in from another plug-in file with the art it uses (a ship brings its shän and sprites, a weapon its spïn, sprite and sound) and their HD frames. Credits the source in an .evn's credits.json. An undoable step.",
             schema(with(doc_only(), &[("path", s("The other plug-in's path")), ("type", s("Its resource type")), ("id", i("Its resource ID")), ("replace", b("Replace resources this plug-in already has"))]), &["path", "type", "id"]), false),
     ];
@@ -169,6 +171,13 @@ fn call(session: &mut Session, name: &str, args: &Value) -> Value {
     let png = match name {
         "sprite" => a["sprite"]["png"].as_str().map(String::from).inspect(|_| a["sprite"]["png"] = json!("(the image above)")),
         "hd" => a["png"].as_str().map(String::from).inspect(|_| a["png"] = json!("(the image above)")),
+        "spin" => a.get("png").or(a.get("spun").and_then(|s| s.get("png"))).and_then(Value::as_str).map(String::from).inspect(|_| {
+            if a.get("png").is_some() {
+                a["png"] = json!("(the image above)");
+            } else {
+                a["spun"]["png"] = json!("(the image above)");
+            }
+        }),
         _ => None,
     };
     if let Some(p) = png {

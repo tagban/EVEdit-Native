@@ -32,6 +32,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("set_hd", "doc, resource, scale, png or file: HD frames made elsewhere; an undoable step (.evn only)"),
     ("hd", "doc, resource, scale, out?: a sprite's HD sheet"),
     ("remove_hd", "doc, resource, scale: removes HD frames; an undoable step"),
+    ("spin", "png (base64) or file, ship or spin (the ID), sprite (its frames' ID), mask?, frames? (36), size? (what the art needs, up to 128), squash? (Nova 0.75, else 1), preview? (with game?: nova, override or ev): top-down art turned into a ship's frames, packed the way this plug-in's game reads them; preview only shows them; an undoable step"),
     ("copy_from", "doc, path, type, id, replace?: a resource from another plug-in, with the art it uses and its HD frames; credited in an .evn; an undoable step"),
     ("help", "these commands"),
 ];
@@ -152,6 +153,16 @@ impl Session {
                     None => Ok(crate::describe::describe(l)),
                 }
             }
+            "spin" if req.get("preview").and_then(Value::as_bool).unwrap_or(false) => {
+                let count = size(req, "frames").unwrap_or(36);
+                let art = image(req)?;
+                let side = size(req, "size").unwrap_or_else(|| crate::spin::fit(&art));
+                let game = layout(req.get("game").and_then(Value::as_str).unwrap_or("nova"))?;
+                let squash = num(req, "squash").unwrap_or(if game == Layout::Nova { crate::spin::NOVA_SQUASH } else { 1.0 });
+                let f = crate::spin::spin(&art, count, side, squash)?;
+                let sheet = sprite::sheet(&f, sprite::columns_for(count));
+                Ok(json!({ "game": game.name(), "frames": count, "size": side, "squash": squash, "png": sprite::base64(&sheet.png()) }))
+            }
             "docs" => Ok(json!({
                 "docs": self.docs.iter().map(|(id, d)| json!({ "doc": id, "path": d.path.display().to_string(), "dirty": d.dirty() })).collect::<Vec<_>>()
             })),
@@ -239,6 +250,23 @@ impl Session {
                             return Ok(json!({ "doc": id, "written": out }));
                         }
                         Ok(json!({ "doc": id, "png": sprite::base64(&png) }))
+                    }
+                    "spin" => {
+                        let id16 = |name: &str| -> Result<Option<i16>, String> {
+                            match req.get(name).filter(|v| !v.is_null()) {
+                                None => Ok(None),
+                                Some(v) => v.as_i64().and_then(|i| i16::try_from(i).ok()).map(Some).ok_or(format!("\"{name}\" should be a resource ID")),
+                            }
+                        };
+                        let target = match (id16("ship")?, id16("spin")?) {
+                            (Some(s), None) => crate::spin::Target::Ship(s),
+                            (None, Some(s)) => crate::spin::Target::Spin(s),
+                            _ => return Err("give ship (a ship's ID) or spin (a spïn's ID)".into()),
+                        };
+                        let sprite_id = id16("sprite")?.ok_or("give sprite: the ID for the frames")?;
+                        let how = crate::spin::Turn { frames: size(req, "frames"), size: size(req, "size"), squash: num(req, "squash") };
+                        let spun = doc.spin_into(&image(req)?, target, sprite_id, id16("mask")?, how)?;
+                        Ok(json!({ "doc": id, "spun": spun, "state": Self::state(doc) }))
                     }
                     "copy_from" => {
                         let from = PathBuf::from(arg_str(req, "path")?);

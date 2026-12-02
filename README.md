@@ -9,6 +9,8 @@ A plug-in editor for Escape Velocity, EV Override and EV Nova, part of
 - Every change can be undone. Nothing is written until you save.
 - Sprites play, go out as PNG sheets and come back from them, change colour, and get HD frames
   for big screens. Ships, weapons and sprites copy in from other plug-ins, credited.
+- The sprite spinner turns one picture of a ship from above into the frames each game turns it
+  with: Nova's `rlëD` and `shän`, or EV and EV Override's sprite and mask `PICT`s and `spïn`.
 - Black or white, following the system or set in the bar.
 - Assistants (Claude, Gemini and others) drive it through the same commands as the window.
 
@@ -49,6 +51,10 @@ evedit sprite export <file> <type> <id> <sheet.png>
 evedit sprite import <file> <type> <id> <sheet.png> (--out <file> | --in-place)
 evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
                  (--out <file> | --in-place)
+evedit spin <art.png> --preview <sheet.png> [--game nova|override|ev] [--frames 36] [--size N]
+evedit spin <art.png> <file> (--ship <id> | --spin <id>) --sprite <id> [--mask <id>]
+            [--frames 36] [--size N] [--squash 0.75] (--out <file> | --in-place)
+                                            the sprite spinner (see below)
 evedit json                                 a session: a JSON request a line in, an answer a line out
 evedit mcp                                  an MCP server for assistants (see below)
 ```
@@ -61,7 +67,7 @@ evedit set "My Plug.evn" shïp 128 "Cargo Capacity=40" --out "My Plug 2.evn"
 
 `evedit json` answers the same requests as the window. `{"cmd": "help"}` lists them: open, read,
 set, rename, undo, redo, save, save_as, types, sprite, set_sprite, adjust_sprite, make_hd,
-set_hd, hd, remove_hd, copy_from, close. A resource is named by `type` and `id`.
+set_hd, hd, remove_hd, copy_from, spin, close. A resource is named by `type` and `id`.
 
 ```json
 {"cmd": "open", "path": "My Plug.evn"}
@@ -74,7 +80,7 @@ set_hd, hd, remove_hd, copy_from, close. A resource is named by `type` and `id`.
 
 `evedit mcp` is an MCP server on standard input and output. Its tools are the same commands:
 open, read, set, rename, undo, redo, types, sprite (a picture the assistant can see), set_sprite,
-adjust_sprite, make_hd, set_hd, copy_from, and save and save_as, which an assistant should use
+adjust_sprite, make_hd, set_hd, copy_from, spin, and save and save_as, which an assistant should use
 only when you ask. There's no tool to publish. Its resources are each game's type table
 (`evedit://types/nova`) and the open plug-ins' summaries.
 
@@ -90,12 +96,31 @@ Claude Desktop, Gemini CLI and other clients take the same command in their sett
 { "mcpServers": { "evedit": { "command": "/path/to/evedit", "args": ["mcp"] } } }
 ```
 
+## The sprite spinner
+
+Draw (or render, or have an image model make) a ship from straight above, facing up, on a clear
+or plain background. `evedit spin` turns it into the frames the game needs, clockwise from
+facing up, and packs them the way the plug-in's game reads them:
+
+- **EV Nova:** 36 frames (or 64) in an `rlëD`, named by the ship's `shän`. Nova's own ships are
+  seen from a tilted camera, shorter facing up than sideways, so the frames are squashed top to
+  bottom by 0.75 to match; `--squash 1` keeps them flat.
+- **Escape Velocity and EV Override:** a `PICT` of 6 × 6 frames, its mask `PICT` (black where
+  the ship shows), and the ship's `spïn` (128-191). Frames are a multiple of 8 pixels.
+
+```bash
+evedit spin raven.png "My Plug.evn" --ship 128 --sprite 1000 --out "My Plug 2.evn"
+```
+
+The art keeps its own size unless it's too big for the frame. `--preview sheet.png` shows the
+frames without changing anything.
+
 ## HD frames
 
 A sprite's HD frames are a PNG sheet in the `.evn`, beside its `.rez` files:
 `hd/rleD-200@2x.png` holds the frames of `rlëD` 200 at twice the size, left to right, then the
 next row. The original game never sees them. EVN-Native's engine will draw them when the game is
-shown at a zoom of 2 or more (docs/PLAN.md, milestone 6).
+shown at a zoom of 2 or more (docs/PLAN.md, milestone 7).
 
 ## Tests
 

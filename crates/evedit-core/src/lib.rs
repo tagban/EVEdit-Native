@@ -6,6 +6,7 @@
 //! - [`types`]: the type table: which template reads each type, for each game.
 //! - [`doc`]: an open file, its edits and undo history, and saving it.
 //! - [`sprite`]: sprites as frames and sheets, new frames from PNGs, HD frames, art copied in.
+//! - [`spin`]: the sprite spinner: top-down art turned into a ship's frames, packed per game.
 //! - [`describe`]: the type table written out as JSON, for assistants and evedit.net.
 //! - [`session`]: all of that as JSON requests, for the window, the command line and assistants.
 //!
@@ -15,6 +16,7 @@ pub mod describe;
 pub mod doc;
 pub mod form;
 pub mod session;
+pub mod spin;
 pub mod sprite;
 pub mod tmpl;
 pub mod types;

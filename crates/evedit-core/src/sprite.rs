@@ -188,6 +188,15 @@ fn encode_rle8(frames: &[Image]) -> Vec<u8> {
     out
 }
 
+/// Each pixel's nearest of the Mac's 256 colours.
+pub(crate) fn nearest_colours(img: &Image) -> Vec<u8> {
+    let mut near: HashMap<[u8; 3], u8> = HashMap::new();
+    img.rgba
+        .chunks_exact(4)
+        .map(|p| *near.entry([p[0], p[1], p[2]]).or_insert_with(|| nearest_mac_colour([p[0], p[1], p[2]])))
+        .collect()
+}
+
 fn nearest_mac_colour(c: [u8; 3]) -> u8 {
     (0..=255u8)
         .min_by_key(|&i| {

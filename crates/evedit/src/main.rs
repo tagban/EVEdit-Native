@@ -8,6 +8,7 @@
 //!                                               file only with --in-place
 //!   evedit types [--game G] [--type T]          the type table, as JSON
 //!   evedit sprite export|import|hd ...          a sprite's frames as a PNG sheet, and back
+//!   evedit spin ...                             the sprite spinner: art into a ship's frames
 //!   evedit mcp                                  an MCP server, for assistants
 //!   evedit json                                 a session: one JSON request a line on standard
 //!                                               input, one answer a line on standard output
@@ -40,6 +41,13 @@ const USAGE: &str = "EV Edit from the command line.
   evedit sprite hd <file> <type> <id> --scale 2|3|4 [--method smooth|pixel] [--sheet <png>]
                    (--out <file> | --in-place)
                                               HD frames, made here or from --sheet (.evn only)
+  evedit spin <art.png> --preview <sheet.png> [--game nova|override|ev] [--frames 36]
+              [--size N] [--squash 0.75]
+  evedit spin <art.png> <file> (--ship <id> | --spin <id>) --sprite <id> [--mask <id>]
+              [--frames 36] [--size N] [--squash 0.75] (--out <file> | --in-place)
+                                              the sprite spinner: art from straight above, facing
+                                              up, turned into a ship's frames and packed for the
+                                              file's game (Nova's squashed for its tilted camera)
   evedit json                                 a session: one JSON request a line in, one answer
                                               a line out ({\"cmd\": \"help\"} lists the commands)
   evedit mcp                                  an MCP server on standard input and output, for
@@ -174,6 +182,70 @@ fn main() -> ExitCode {
             }
             let mut a = a;
             a["saved"] = saved["path"].clone();
+            if a.get("state").is_some() {
+                a["state"] = saved["state"].clone();
+            }
+            answer(&a)
+        }
+        "spin" => {
+            let out = take_opt(&mut args, "--out");
+            let in_place = take_flag(&mut args, "--in-place");
+            let preview = take_opt(&mut args, "--preview");
+            let mut req = json!({ "cmd": "spin" });
+            for (flag, key) in [("--ship", "ship"), ("--spin", "spin"), ("--sprite", "sprite"), ("--mask", "mask"), ("--frames", "frames"), ("--size", "size")] {
+                if let Some(v) = take_opt(&mut args, flag) {
+                    match v.parse::<i64>() {
+                        Ok(n) => req[key] = json!(n),
+                        Err(_) => return fail(format!("{flag} takes a number")),
+                    }
+                }
+            }
+            if let Some(v) = take_opt(&mut args, "--squash") {
+                match v.parse::<f64>() {
+                    Ok(n) => req["squash"] = json!(n),
+                    Err(_) => return fail("--squash takes a number: 1 for none, 0.75 for Nova's camera"),
+                }
+            }
+            if let Some(g) = take_opt(&mut args, "--game") {
+                req["game"] = json!(g);
+            }
+            let Some(art) = args.first().cloned() else { return fail("give the art: a PNG of the ship facing up") };
+            req["file"] = json!(art);
+            if let Some(png) = preview {
+                req["preview"] = json!(true);
+                let mut a = s.handle(&req);
+                if a["ok"] == json!(true) {
+                    let bytes = evedit_core::sprite::unbase64(a["png"].as_str().unwrap_or("")).unwrap_or_default();
+                    if let Err(e) = std::fs::write(&png, bytes) {
+                        return fail(format!("{png}: {e}"));
+                    }
+                    a["png"] = json!(png);
+                }
+                return answer(&a);
+            }
+            let Some(path) = args.get(1).cloned() else { return fail("give the plug-in to spin the art into, or --preview <sheet.png>") };
+            if out.is_none() && !in_place {
+                return fail("say where to save: --out <file>, or --in-place to save over the file");
+            }
+            if let Err(a) = open(&mut s, &path) {
+                return answer(&a);
+            }
+            let mut a = s.handle(&req);
+            if a["ok"] != json!(true) {
+                return answer(&a);
+            }
+            a["spun"]["png"] = json!("(not shown: export the sprite to see it)");
+            let saved = match &out {
+                Some(o) => s.handle(&json!({ "cmd": "save_as", "path": o })),
+                None => s.handle(&json!({ "cmd": "save" })),
+            };
+            if saved["ok"] != json!(true) {
+                return answer(&saved);
+            }
+            a["saved"] = saved["path"].clone();
+            if a.get("state").is_some() {
+                a["state"] = saved["state"].clone();
+            }
             answer(&a)
         }
         "info" => {
@@ -232,11 +304,14 @@ fn main() -> ExitCode {
             }
             let mut a = a;
             a["saved"] = saved["path"].clone();
+            if a.get("state").is_some() {
+                a["state"] = saved["state"].clone();
+            }
             answer(&a)
         }
         _ => {
             let known: Vec<&str> = COMMANDS.iter().map(|(c, _)| *c).collect();
-            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, json or mcp (whose requests are {})", known.join(", ")))
+            fail(format!("no command {cmd:?}: use info, read, set, types, sprite, spin, json or mcp (whose requests are {})", known.join(", ")))
         }
     }
 }
