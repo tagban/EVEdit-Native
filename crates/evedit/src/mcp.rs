@@ -28,7 +28,10 @@ To change one, send a sheet laid out the same way to set_sprite. HD frames (make
 kept in .evn plug-ins only.
 To build on a game, set its data with base first: new plug-ins are for its game, free_ids and add
 pick IDs it doesn't use, and add can start from its records (like). Renumber rather than change
-an ID by hand: it fixes every field that names the resource.";
+an ID by hand: it fixes every field that names the resource.
+Pictures go in place with landscape (a planet's), set_picture (the title 131, main menu 8000,
+any PICT) and intro_picture/intro_text (a new pilot's intro); each fits the picture to the one
+it replaces. start_screen shows what the game starts with.";
 
 fn s(text: &str) -> Value {
     json!({ "type": "string", "description": text })
@@ -128,6 +131,18 @@ fn tools() -> Vec<Value> {
             schema(with(res(), &[("to", i("The new ID")), ("linked", b("Move those tied to it too (default true)"))]), &["type", "id", "to"]), false),
         ("references", "Every field in this plug-in that names a resource: which record, which field.",
             schema(res(), &["type", "id"]), true),
+        ("picture", "A picture (PICT) as the game finds it, this plug-in's or else the base game's, shown to you with its size. The title screen is 131, the main menu 8000, the opening logo 8100.",
+            schema(with(doc_only(), &[("id", i("The PICT's ID"))]), &["id"]), true),
+        ("set_picture", "Puts a picture in as a PICT, fitted to the one it replaces (so a title or main menu comes out the game's size). An undoable step.",
+            schema(with(doc_only(), &[("id", i("The PICT's ID: 131 title, 8000 main menu, 8100 opening logo")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default: fill, cropping evenly), contain (inside, on black), stretch, or keep"))]), &["id"]), false),
+        ("landscape", "A planet's landscape: the picture it shows when you land (its Custom Landscape, else PICT 10000 + its Type, which planets drawn alike share) and which other planets show it. With a picture, the planet gets its own landscape, fitted to the old one's size; the others keep theirs. An undoable step.",
+            schema(with(doc_only(), &[("id", i("The planet's (spöb's) ID")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default), contain, stretch or keep"))]), &["id"]), false),
+        ("start_screen", "What the game starts with: the title, main menu and opening logo pictures, and each starting character's intro: its pictures (up to four, with how long each shows) and the text that scrolls over them.",
+            schema(doc_only(), &[]), true),
+        ("intro_picture", "Puts a picture in a starting character's intro, at slot 1 to 4, fitted to the intro's others. An undoable step.",
+            schema(with(doc_only(), &[("id", i("The chär's ID")), ("slot", i("1 to 4")), picture()[0].clone(), picture()[1].clone(), ("fit", s("cover (default), contain, stretch or keep")), ("delay", i("How long it shows"))]), &["id", "slot"]), false),
+        ("intro_text", "Sets the text that scrolls over a starting character's intro (its dësc, made if it names none). An undoable step.",
+            schema(with(doc_only(), &[("id", i("The chär's ID")), ("text", s("The text"))]), &["id", "text"]), false),
     ];
     debug_assert!(list.iter().all(|(name, ..)| COMMANDS.iter().any(|(c, _)| c == name)));
     list.into_iter()
@@ -188,6 +203,7 @@ fn call(session: &mut Session, name: &str, args: &Value) -> Value {
     let png = match name {
         "sprite" => a["sprite"]["png"].as_str().map(String::from).inspect(|_| a["sprite"]["png"] = json!("(the image above)")),
         "hd" => a["png"].as_str().map(String::from).inspect(|_| a["png"] = json!("(the image above)")),
+        "picture" | "landscape" => a["picture"]["png"].as_str().map(String::from).inspect(|_| a["picture"]["png"] = json!("(the image above)")),
         "spin" => a.get("png").or(a.get("spun").and_then(|s| s.get("png"))).and_then(Value::as_str).map(String::from).inspect(|_| {
             if a.get("png").is_some() {
                 a["png"] = json!("(the image above)");

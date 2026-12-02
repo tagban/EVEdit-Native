@@ -41,6 +41,12 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("delete", "doc, resource, linked? (true): deletes it, and those tied to it by numbering; answers what in this file still names them; an undoable step"),
     ("renumber", "doc, resource, to, linked? (true): gives it another ID, moves those tied to it with it, and changes every field in this file that names them; an undoable step"),
     ("references", "doc, resource: every field in this file that names it"),
+    ("picture", "doc, id: a PICT as the game finds it (this plug-in's, else the base game's): its size and its PNG"),
+    ("set_picture", "doc, id, png or file, fit? (cover, contain, stretch or keep): the picture made from it, fitted to the one it replaces (the title is 131, the main menu 8000, the opening logo 8100); an undoable step"),
+    ("landscape", "doc, id (a planet), png or file?, fit?: the landscape it shows, and which other planets show it; with a picture, the planet's own new landscape, fitted to the old one's size; an undoable step"),
+    ("start_screen", "doc, png? (false): the title, main menu, opening logo, and each starting character's intro pictures and text, as the game finds them"),
+    ("intro_picture", "doc, id (a chär), slot (1-4), png or file, fit?, delay?: an intro picture, fitted to the intro's; an undoable step"),
+    ("intro_text", "doc, id (a chär), text: the text that scrolls over its intro (a dësc, made if it names none); an undoable step"),
     ("help", "these commands"),
 ];
 
@@ -344,6 +350,39 @@ impl Session {
                         let at = Self::at(doc, req)?;
                         let r = doc.view(at)?;
                         Ok(json!({ "doc": id, "named_by": doc.references(&[(r.kind.clone(), r.id)], base) }))
+                    }
+                    "picture" => {
+                        let pid = Self::id16(req, "id")?.ok_or("give id: the PICT's")?;
+                        let p = doc.picture(pid, base, true)?.ok_or(format!("no PICT {pid} here or in the base game"))?;
+                        Ok(json!({ "doc": id, "picture": p }))
+                    }
+                    "set_picture" | "landscape" | "intro_picture" => {
+                        let rid = Self::id16(req, "id")?.ok_or("give id")?;
+                        let fit = crate::picture::Fit::parse(req.get("fit").and_then(Value::as_str).unwrap_or("cover"))?;
+                        if cmd == "landscape" && req.get("png").is_none() && req.get("file").is_none() {
+                            let l = doc.landscape(rid, base)?;
+                            let p = doc.picture(l.id, base, true)?;
+                            return Ok(json!({ "doc": id, "landscape": l, "picture": p }));
+                        }
+                        let img = image(req)?;
+                        let placed = match cmd {
+                            "set_picture" => doc.set_picture(rid, &img, fit, base)?,
+                            "landscape" => doc.set_landscape(rid, &img, fit, base)?,
+                            _ => {
+                                let slot = size(req, "slot").ok_or("give slot: 1 to 4")?;
+                                doc.set_intro_picture(rid, slot, &img, fit, req.get("delay").and_then(Value::as_i64), base)?
+                            }
+                        };
+                        Ok(json!({ "doc": id, "placed": placed, "state": Self::state(doc) }))
+                    }
+                    "start_screen" => {
+                        let png = req.get("png").and_then(Value::as_bool).unwrap_or(false);
+                        Ok(json!({ "doc": id, "start": doc.start_screen(base, png)?, "base": base.map(|b| b.game.clone()) }))
+                    }
+                    "intro_text" => {
+                        let rid = Self::id16(req, "id")?.ok_or("give id: the chär's")?;
+                        let placed = doc.set_intro_text(rid, arg_str(req, "text")?, base)?;
+                        Ok(json!({ "doc": id, "placed": placed, "state": Self::state(doc) }))
                     }
                     "close" => {
                         if doc.dirty() && !req.get("force").and_then(Value::as_bool).unwrap_or(false) {

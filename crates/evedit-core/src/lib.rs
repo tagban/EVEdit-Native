@@ -8,6 +8,7 @@
 //! - [`sprite`]: sprites as frames and sheets, new frames from PNGs, HD frames, art copied in.
 //! - [`spin`]: the sprite spinner: top-down art turned into a ship's frames, packed per game.
 //! - [`ids`]: what each field names, the IDs each type can use, resources tied by numbering, free IDs.
+//! - [`picture`]: pictures in place: a planet's landscape, the title, the main menu, the intro.
 //! - [`create`]: new plug-ins and TCs on a base game, new records, deleting and renumbering.
 //! - [`convert`]: any plug-in saved as an EVN-Native `.evn` (EV and EV Override ones ported).
 //! - [`dump`]: every resource of a plug-in or a game's data at once, for ID databases.
@@ -23,6 +24,7 @@ pub mod doc;
 pub mod dump;
 pub mod form;
 pub mod ids;
+pub mod picture;
 pub mod session;
 pub mod spin;
 pub mod sprite;

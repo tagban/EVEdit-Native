@@ -404,7 +404,7 @@ impl Document {
         ids::free(kind, count, from, taken)
     }
 
-    fn need_nova(&self) -> Result<(), String> {
+    pub(crate) fn need_nova(&self) -> Result<(), String> {
         match self.layout {
             Layout::Nova => Ok(()),
             l => Err(format!("EV Edit doesn't have {}'s record layouts yet: Save As .evn first, to edit it in Nova's", l.name())),

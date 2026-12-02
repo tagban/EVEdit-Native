@@ -251,7 +251,7 @@ fn pack_bits(row: &[u8]) -> Vec<u8> {
 }
 
 /// A version 2 picture's start: its size and frame, the version, and the header (72 dpi).
-fn pict_start(w: usize, h: usize) -> Vec<u8> {
+pub(crate) fn pict_start(w: usize, h: usize) -> Vec<u8> {
     let mut d = vec![0, 0];
     for v in [0u16, 0, h as u16, w as u16] {
         d.extend(v.to_be_bytes());
@@ -270,7 +270,7 @@ fn pict_start(w: usize, h: usize) -> Vec<u8> {
 }
 
 /// The rows of a bitmap or pixel map, packed when they're 8 bytes or more.
-fn pict_rows(d: &mut Vec<u8>, rows: impl Iterator<Item = Vec<u8>>, row_bytes: usize) {
+pub(crate) fn pict_rows(d: &mut Vec<u8>, rows: impl Iterator<Item = Vec<u8>>, row_bytes: usize) {
     for row in rows {
         if row_bytes < 8 {
             d.extend(row);
@@ -286,7 +286,7 @@ fn pict_rows(d: &mut Vec<u8>, rows: impl Iterator<Item = Vec<u8>>, row_bytes: us
     }
 }
 
-fn pict_end(mut d: Vec<u8>) -> Vec<u8> {
+pub(crate) fn pict_end(mut d: Vec<u8>) -> Vec<u8> {
     if d.len() % 2 == 1 {
         d.push(0);
     }
@@ -297,7 +297,7 @@ fn pict_end(mut d: Vec<u8>) -> Vec<u8> {
 }
 
 /// The source and destination rectangles: the whole picture, drawn where it is.
-fn rects(d: &mut Vec<u8>, w: usize, h: usize) {
+pub(crate) fn rects(d: &mut Vec<u8>, w: usize, h: usize) {
     for _ in 0..2 {
         for v in [0u16, 0, h as u16, w as u16] {
             d.extend(v.to_be_bytes());
