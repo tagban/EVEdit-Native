@@ -179,6 +179,9 @@ fn start_screen_and_intro() {
     let about = doc.set_description(32767, "Made with EV Edit.", Some(&b)).unwrap();
     assert_eq!(about.resources, ["dësc 32767"]);
     assert_eq!(doc.start_screen(Some(&b), false).unwrap().texts[0].text, "Made with EV Edit.");
+    // lines break with a carriage return, as the games' own text does, however they come in
+    doc.set_description(32767, "Made with\nEV Edit.\r\nThanks!", Some(&b)).unwrap();
+    assert_eq!(doc.start_screen(Some(&b), false).unwrap().texts[0].text, "Made with\rEV Edit.\rThanks!");
 
     // saved and opened again, it's all there
     doc.save().unwrap();

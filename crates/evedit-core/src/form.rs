@@ -710,6 +710,9 @@ fn text(v: &Value, f: &Field) -> Result<Vec<u8>, String> {
         Value::Number(n) => n.to_string(),
         _ => return Err(format!("{}: give text", f.label)),
     };
+    // the games break lines with a carriage return, as Mac text does; text from a window, a file
+    // or an assistant may come with \n or \r\n instead
+    let s = if s.contains('\n') { s.replace("\r\n", "\r").replace('\n', "\r") } else { s };
     let b = macroman::encode(&s).ok_or_else(|| format!("{}: some characters can't be written in the games' Mac Roman text", f.label))?;
     // a Pascal string can hold a zero byte (some plug-ins' do); zero-terminated text can't
     let counted = matches!(f.kind, Some(Kind::PText(_) | Kind::Pstr));
